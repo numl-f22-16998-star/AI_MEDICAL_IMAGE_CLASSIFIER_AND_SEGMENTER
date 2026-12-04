@@ -22,6 +22,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from fastapi.responses import HTMLResponse
 from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
 from pydantic import BaseModel, Field
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from auth.models import User
@@ -199,7 +200,11 @@ def seed_default_users(db: Session) -> None:
             )
             created_any = True
     if created_any:
-        db.commit()
+        try:
+            db.commit()
+        except IntegrityError:
+            # Safe guard if two serverless cold-start instances seed concurrently
+            db.rollback()
 
 
 # ---------------------------------------------------------------------------

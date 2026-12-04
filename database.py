@@ -1,8 +1,9 @@
 """
 Shared database configuration for the Hospital Management System (HMS).
 
-Reads `DATABASE_URL` from the environment (for PostgreSQL on Render/Railway/Neon)
-and falls back to local SQLite (`hms.db`) for zero-config local development and viva demos.
+Reads `DATABASE_URL` from the environment (for PostgreSQL on Neon/Supabase/Vercel Postgres).
+Falls back to `/tmp/hms.db` when running on Vercel's read-only serverless filesystem without
+`DATABASE_URL`, or local `hms.db` for zero-config local development and viva demos.
 """
 
 import os
@@ -11,11 +12,13 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import declarative_base, sessionmaker
 
 BASE_DIR = Path(__file__).resolve().parent
-DEFAULT_SQLITE_URL = f"sqlite:///{BASE_DIR / 'hms.db'}"
+IS_VERCEL = bool(os.environ.get("VERCEL") or os.environ.get("VERCEL_ENV"))
+SQLITE_PATH = Path("/tmp/hms.db") if IS_VERCEL else (BASE_DIR / "hms.db")
+DEFAULT_SQLITE_URL = f"sqlite:///{SQLITE_PATH}"
 
 raw_db_url = os.environ.get("DATABASE_URL", "").strip()
 if raw_db_url.startswith("postgres://"):
-    # Normalize Heroku/Render legacy scheme for SQLAlchemy 2.x
+    # Normalize legacy postgres:// scheme for SQLAlchemy 2.x
     raw_db_url = raw_db_url.replace("postgres://", "postgresql://", 1)
 
 DATABASE_URL = raw_db_url or DEFAULT_SQLITE_URL
