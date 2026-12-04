@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HMS Admin Panel</title>
+  <link rel="stylesheet" href="/ai/hms_theme.css" />
+</head>
+<body class="bg-slate-50 text-slate-900 font-sans antialiased min-h-screen flex flex-col">
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl bg-indigoMed-800 text-white flex items-center justify-center font-bold text-sm">A</div>
+        <div>
+          <h1 class="text-base font-bold text-slate-900">Hospital Admin Operations Panel</h1>
+          <p class="text-xs text-slate-500">Signed in as <span class="font-semibold text-slate-800">__ADMIN_NAME__</span> (Admin)</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2">
+        <a href="/" class="text-xs font-semibold text-slate-600 hover:text-slate-900 px-3 py-1.5 rounded-lg border border-slate-200 bg-white">Portal Home</a>
+        <button id="logoutBtn" type="button" class="text-xs font-semibold text-rose-700 hover:bg-rose-50 px-3 py-1.5 rounded-lg border border-rose-200 bg-white">Sign Out</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+    <!-- AI Workbench Launcher -->
+    <section class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div>
+          <h2 class="text-sm font-bold text-slate-900">AI Diagnostic Workbenches (Admin Access)</h2>
+          <p class="text-xs text-slate-500 mt-1">All three standalone HTML workbenches are mounted as isolated modules inside <code class="font-mono">ai_modules/</code>.</p>
+        </div>
+        <button id="closeAdminEmbedBtn" type="button" class="hidden px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-300 text-slate-700 hover:bg-slate-50">
+          Close Embedded Workbench
+        </button>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div class="p-4 rounded-xl border border-tealmed-200 bg-tealmed-50 space-y-2">
+          <div class="text-xs font-mono font-semibold text-tealmed-700">MODULE 01</div>
+          <div class="text-sm font-bold text-slate-900">Ovarian Tumor Workbench</div>
+          <div class="text-xs text-slate-600">Ultrasound classification &amp; segmentation</div>
+          <div class="flex items-center gap-2 pt-1">
+            <a href="/ai/ovarian" class="px-2.5 py-1 rounded-lg bg-tealmed-700 text-white text-xs font-semibold">Open Full</a>
+            <button type="button" data-embed-url="/ai/ovarian" class="admin-embed-btn px-2.5 py-1 rounded-lg bg-white border border-tealmed-200 text-tealmed-800 text-xs font-semibold">Embed Here</button>
+          </div>
+        </div>
+        <div class="p-4 rounded-xl border border-cobalt-200 bg-cobalt-50 space-y-2">
+          <div class="text-xs font-mono font-semibold text-cobalt-700">MODULE 02</div>
+          <div class="text-sm font-bold text-slate-900">RetinaAI DR Workbench</div>
+          <div class="text-xs text-slate-600">ICDR grading &amp; 4-class lesion masks</div>
+          <div class="flex items-center gap-2 pt-1">
+            <a href="/ai/retina" class="px-2.5 py-1 rounded-lg bg-cobalt-700 text-white text-xs font-semibold">Open Full</a>
+            <button type="button" data-embed-url="/ai/retina" class="admin-embed-btn px-2.5 py-1 rounded-lg bg-white border border-cobalt-200 text-cobalt-800 text-xs font-semibold">Embed Here</button>
+          </div>
+        </div>
+        <div class="p-4 rounded-xl border border-indigoMed-200 bg-indigoMed-50 space-y-2">
+          <div class="text-xs font-mono font-semibold text-indigoMed-700">MODULE 03</div>
+          <div class="text-sm font-bold text-slate-900">Chest X-Ray Workbench</div>
+          <div class="text-xs text-slate-600">CLAHE + COVID-19 / Pneumothorax masks</div>
+          <div class="flex items-center gap-2 pt-1">
+            <a href="/ai/chest_xray" class="px-2.5 py-1 rounded-lg bg-indigoMed-700 text-white text-xs font-semibold">Open Full</a>
+            <button type="button" data-embed-url="/ai/chest_xray" class="admin-embed-btn px-2.5 py-1 rounded-lg bg-white border border-indigoMed-200 text-indigoMed-800 text-xs font-semibold">Embed Here</button>
+          </div>
+        </div>
+      </div>
+      <div id="adminEmbedWrap" class="hidden rounded-xl overflow-hidden border border-slate-300 bg-white">
+        <iframe id="adminEmbedFrame" src="about:blank" title="Embedded AI Workbench" style="width:100%;height:780px;border:0;"></iframe>
+      </div>
+    </section>
+
+    <!-- Pending Booking Queue & Doctor Assignment -->
+    <section class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3">
+        <div>
+          <h2 class="text-sm font-bold text-slate-900">Pending Booking Requests &amp; Doctor Assignment</h2>
+          <p class="text-xs text-slate-500 mt-0.5">Suggesting a doctor immediately assigns the case and notifies patient &amp; doctor status views.</p>
+        </div>
+        <button id="refreshBookingsBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200">
+          Refresh Queue
+        </button>
+      </div>
+
+      <div id="adminFeedback" class="hidden p-3 rounded-xl text-xs font-medium border"></div>
+      <div id="pendingBookingsList" class="space-y-3">
+        <p class="text-xs text-slate-500">Loading booking requests...</p>
+      </div>
+    </section>
+
+    <!-- All Appointments Overview -->
+    <section class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-4">
+      <h2 class="text-sm font-bold text-slate-900">Assigned &amp; Completed Appointments</h2>
+      <div id="allAppointmentsList" class="space-y-3">
+        <p class="text-xs text-slate-500">Loading appointments...</p>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    (function () {
+      let doctorsList = [];
+
+      const MODULE_LABELS = {
+        ovarian: 'Ovarian Ultrasound',
+        retina: 'RetinaAI Fundus (DR)',
+        chest_xray: 'Chest X-Ray'
+      };
+
+      const STATUS_STYLES = {
+        pending: 'bg-amber-50 text-amber-800 border-amber-200',
+        assigned: 'bg-cobalt-50 text-cobalt-800 border-cobalt-200',
+        analyzed: 'bg-indigoMed-50 text-indigoMed-800 border-indigoMed-200',
+        signed_off: 'bg-emerald-50 text-emerald-800 border-emerald-200'
+      };
+
+      function showFeedback(msg, ok) {
+        const box = document.getElementById('adminFeedback');
+        box.textContent = msg;
+        box.className = ok
+          ? 'p-3 rounded-xl text-xs font-medium border bg-emerald-50 text-emerald-900 border-emerald-200'
+          : 'p-3 rounded-xl text-xs font-medium border bg-rose-50 text-rose-800 border-rose-200';
+      }
+
+      function suggestDoctorId(moduleType) {
+        if (!doctorsList.length) return '';
+        const matchKey = moduleType === 'ovarian' ? 'gyne' : moduleType === 'retina' ? 'ophthalm' : 'pulmon';
+        const match = doctorsList.find((d) => (d.specialty || '').toLowerCase().includes(matchKey));
+        return match ? match.id : doctorsList[0].id;
+      }
+
+      function escapeHtml(str) {
+        return String(str || '')
+          .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      }
+
+      async function loadDashboard() {
+        const [docRes, apptRes] = await Promise.all([
+          fetch('/api/auth/doctors'),
+          fetch('/api/appointments/?include_image=true')
+        ]);
+        if (docRes.ok) {
+          doctorsList = (await docRes.json()).doctors || [];
+        }
+        if (!apptRes.ok) {
+          showFeedback('Failed to load appointments.', false);
+          return;
+        }
+        const appts = (await apptRes.json()).appointments || [];
+        renderAppointments(appts);
+      }
+
+      function renderAppointments(appts) {
+        const pending = appts.filter((a) => a.status === 'pending');
+        const others = appts.filter((a) => a.status !== 'pending');
+
+        const pendingEl = document.getElementById('pendingBookingsList');
+        if (!pending.length) {
+          pendingEl.innerHTML = '<p class="text-xs text-slate-500 p-3 rounded-xl bg-slate-50 border border-slate-200">No pending booking requests right now.</p>';
+        } else {
+          pendingEl.innerHTML = pending.map((a) => {
+            const suggestedId = suggestDoctorId(a.module_type);
+            const options = doctorsList.map((d) =>
+              `<option value="${d.id}" ${d.id === suggestedId ? 'selected' : ''}>${escapeHtml(d.full_name)} (${escapeHtml(d.specialty || 'Doctor')})</option>`
+            ).join('');
+
+            return `
+              <div class="p-4 rounded-xl border border-slate-200 bg-slate-50/70 flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div class="flex items-start gap-3 min-w-0">
+                  ${a.image_data_b64
+                    ? `<img src="${a.image_data_b64}" alt="Scan" class="w-16 h-16 rounded-lg object-contain bg-slate-950 border border-slate-200 shrink-0" />`
+                    : `<div class="w-16 h-16 rounded-lg bg-slate-200 flex items-center justify-center text-[10px] font-mono text-slate-500 shrink-0">NO IMG</div>`}
+                  <div class="min-w-0">
+                    <div class="flex items-center gap-2 flex-wrap">
+                      <span class="text-sm font-bold text-slate-900">${escapeHtml(a.patient_name)}</span>
+                      <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold border ${STATUS_STYLES[a.status] || ''}">PENDING</span>
+                      <span class="px-2 py-0.5 rounded-md text-[11px] font-mono bg-white border border-slate-200 text-slate-700">${escapeHtml(MODULE_LABELS[a.module_type] || a.module_type)}</span>
+                    </div>
+                    <p class="text-xs text-slate-600 mt-1">Preferred Date: <span class="font-mono font-semibold">${escapeHtml(a.preferred_date)}</span> • Appointment #${a.id}</p>
+                    <p class="text-xs text-slate-500 mt-0.5">${escapeHtml(a.symptoms_notes || 'No notes provided.')}</p>
+                  </div>
+                </div>
+
+                <div class="flex items-center gap-2 shrink-0">
+                  <select data-select-appt="${a.id}" class="px-2.5 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-800">
+                    ${options}
+                  </select>
+                  <button type="button" data-assign-btn="${a.id}"
+                          class="px-3 py-2 rounded-lg bg-indigoMed-700 hover:bg-indigoMed-800 text-white text-xs font-semibold whitespace-nowrap">
+                    Suggest &amp; Assign
+                  </button>
+                </div>
+              </div>
+            `;
+          }).join('');
+
+          document.querySelectorAll('[data-assign-btn]').forEach((btn) => {
+            btn.addEventListener('click', async () => {
+              const apptId = btn.dataset.assignBtn;
+              const sel = document.querySelector(`[data-select-appt="${apptId}"]`);
+              const doctorId = Number(sel.value);
+              const res = await fetch(`/api/appointments/${apptId}/assign`, {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ doctor_id: doctorId })
+              });
+              const data = await res.json();
+              if (!res.ok) {
+                showFeedback(data.detail || 'Failed to assign doctor.', false);
+                return;
+              }
+              showFeedback(`Appointment #${apptId} assigned to ${data.appointment.doctor_name}.`, true);
+              await loadDashboard();
+            });
+          });
+        }
+
+        const allEl = document.getElementById('allAppointmentsList');
+        if (!others.length) {
+          allEl.innerHTML = '<p class="text-xs text-slate-500 p-3 rounded-xl bg-slate-50 border border-slate-200">No assigned appointments yet.</p>';
+        } else {
+          allEl.innerHTML = others.map((a) => `
+            <div class="p-3.5 rounded-xl border border-slate-200 bg-white flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span class="text-xs font-bold text-slate-900">#${a.id} • ${escapeHtml(a.patient_name)}</span>
+                  <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold border ${STATUS_STYLES[a.status] || ''}">${escapeHtml(a.status.toUpperCase())}</span>
+                  <span class="text-[11px] font-mono text-slate-500">${escapeHtml(MODULE_LABELS[a.module_type] || a.module_type)}</span>
+                </div>
+                <p class="text-xs text-slate-600 mt-1">Assigned Doctor: <span class="font-semibold text-slate-800">${escapeHtml(a.doctor_name || 'Unassigned')}</span> • Date: ${escapeHtml(a.preferred_date)}</p>
+              </div>
+              <a href="/ai/${escapeHtml(a.module_type)}?appointment_id=${a.id}"
+                 class="px-3 py-1.5 rounded-lg border border-indigoMed-200 bg-indigoMed-50 hover:bg-indigoMed-100 text-indigoMed-800 text-xs font-semibold text-center">
+                Open Workbench
+              </a>
+            </div>
+          `).join('');
+        }
+      }
+
+      document.querySelectorAll('.admin-embed-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          document.getElementById('adminEmbedFrame').src = btn.dataset.embedUrl;
+          document.getElementById('adminEmbedWrap').classList.remove('hidden');
+          document.getElementById('closeAdminEmbedBtn').classList.remove('hidden');
+        });
+      });
+
+      document.getElementById('closeAdminEmbedBtn').addEventListener('click', () => {
+        document.getElementById('adminEmbedFrame').src = 'about:blank';
+        document.getElementById('adminEmbedWrap').classList.add('hidden');
+        document.getElementById('closeAdminEmbedBtn').classList.add('hidden');
+      });
+
+      document.getElementById('refreshBookingsBtn').addEventListener('click', loadDashboard);
+      document.getElementById('logoutBtn').addEventListener('click', async () => {
+        await fetch('/api/auth/logout', { method: 'POST' });
+        localStorage.removeItem('hms_user');
+        window.location.href = '/auth/login';
+      });
+
+      loadDashboard();
+    })();
+  </script>
+</body>
+</html>

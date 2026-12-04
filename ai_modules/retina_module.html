@@ -1,0 +1,729 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RetinaAI — DR Classification & Lesion Segmentation Workbench</title>
+  
+  <link rel="stylesheet" href="/ai/hms_theme.css" />
+<style>
+    /* Clinical subtle scan animation for active processing */
+    @keyframes scanline {
+      0% { transform: translateY(-100%); opacity: 0; }
+      15% { opacity: 1; }
+      85% { opacity: 1; }
+      100% { transform: translateY(320px); opacity: 0; }
+    }
+    .animate-scanline {
+      animation: scanline 2.4s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+    }
+
+    /* Smooth range slider styling for mask opacity */
+    input[type="range"].clinical-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      background: transparent;
+      cursor: pointer;
+    }
+    input[type="range"].clinical-slider::-webkit-slider-runnable-track {
+      height: 6px;
+      border-radius: 999px;
+      background: #E2E8F0;
+    }
+    input[type="range"].clinical-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      margin-top: -5px;
+      background-color: #1E40AF;
+      height: 16px;
+      width: 16px;
+      border-radius: 50%;
+      border: 2px solid #FFFFFF;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.3);
+      transition: transform 0.15s ease;
+    }
+    input[type="range"].clinical-slider::-webkit-slider-thumb:hover {
+      transform: scale(1.12);
+    }
+
+    /* Checkerboard background for transparent PNG masks */
+    .mask-checkerboard {
+      background-color: #090D16;
+      background-image: 
+        linear-gradient(45deg, #111827 25%, transparent 25%), 
+        linear-gradient(-45deg, #111827 25%, transparent 25%), 
+        linear-gradient(45deg, transparent 75%, #111827 75%), 
+        linear-gradient(-45deg, transparent 75%, #111827 75%);
+      background-size: 16px 16px;
+      background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 font-sans antialiased min-h-screen flex flex-col">
+
+  <!-- Top Clinical Navigation Header -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+      <!-- Brand & Model Title -->
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-lg bg-cobalt-800 flex items-center justify-center text-white shadow-sm shrink-0">
+          <!-- Retinal Fundus SVG Icon -->
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="9" />
+            <circle cx="12" cy="12" r="3" />
+            <path d="M12 3v3M12 18v3M3 12h3M18 12h3" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-base sm:text-lg font-bold tracking-tight text-slate-900">RetinaAI Diagnostic Workbench</h1>
+            <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-cobalt-50 text-cobalt-700 border border-cobalt-100">
+              ICDR + Lesion Seg
+            </span>
+          </div>
+          <p class="text-xs text-slate-500 hidden md:block">Diabetic Retinopathy Multi-Grade Classification & Multi-Class Lesion Segmentation</p>
+        </div>
+      </div>
+
+      <!-- Endpoint Status & Swagger Docs Link -->
+      <div class="flex items-center gap-2 sm:gap-3">
+        <div class="hidden lg:flex items-center gap-2 px-3 py-1.5 rounded-lg bg-slate-100 border border-slate-200 text-xs font-mono text-slate-600">
+          <span id="serverStatusDot" class="w-2 h-2 rounded-full bg-amber-400"></span>
+          <span class="truncate max-w-[230px]">suleman87-drr-fastapi-backend.hf.space</span>
+        </div>
+        
+        <a href="https://suleman87-drr-fastapi-backend.hf.space/docs" 
+           target="_blank" 
+           rel="noopener noreferrer"
+           class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs sm:text-sm font-medium text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 hover:text-cobalt-700 transition-colors shadow-xs">
+          <svg class="w-4 h-4 text-cobalt-700" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/>
+          </svg>
+          <span>Swagger API Docs</span>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <!-- Toast Notification Banner (Replaces alert()) -->
+  <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Main Two-Column Diagnostic Workspace -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+      <!-- LEFT COLUMN (4 cols on desktop): Image Upload, Preview & Inference Controls -->
+      <section class="lg:col-span-4 space-y-5">
+        
+        <!-- Upload Card -->
+        <div class="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
+          <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+            <div>
+              <h2 class="text-sm font-semibold text-slate-900">1. Retinal Fundus Input</h2>
+              <p class="text-xs text-slate-500 mt-0.5">Upload macular or optic-disc centered scan</p>
+            </div>
+            <button id="clearBtn" 
+                    type="button"
+                    class="hidden text-xs font-medium text-slate-500 hover:text-red-600 px-2.5 py-1.5 rounded-lg hover:bg-red-50 transition-colors">
+              Clear Image
+            </button>
+          </div>
+
+          <div class="p-5">
+            <!-- Hidden File Input -->
+            <input id="fileInput" 
+                   type="file" 
+                   accept="image/png, image/jpeg, image/jpg, image/webp" 
+                   class="hidden" />
+
+            <!-- Dropzone State (Visible when no file is selected) -->
+            <div id="dropZone" 
+                 role="button"
+                 tabindex="0"
+                 class="border-2 border-dashed border-slate-300 hover:border-cobalt-600 bg-slate-50/70 hover:bg-cobalt-50/30 rounded-xl p-6 text-center cursor-pointer transition-all group">
+              <div class="w-12 h-12 rounded-full bg-white border border-slate-200 shadow-xs flex items-center justify-center mx-auto mb-3 group-hover:scale-105 transition-transform">
+                <svg class="w-6 h-6 text-cobalt-700" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/>
+                </svg>
+              </div>
+              <p class="text-sm font-semibold text-slate-800">Drop retinal fundus image here</p>
+              <p class="text-xs text-slate-500 mt-1">or <span class="text-cobalt-700 font-medium underline">click to browse files</span></p>
+              <div class="mt-4 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-white border border-slate-200 text-[11px] font-mono text-slate-500">
+                PNG, JPG, JPEG, WEBP • Auto-resized to 512×512
+              </div>
+            </div>
+
+            <!-- Selected Image Preview Card (Visible once file selected) -->
+            <div id="previewContainer" class="hidden space-y-3">
+              <div class="relative rounded-xl overflow-hidden bg-slate-950 border border-slate-200 aspect-square flex items-center justify-center">
+                <img id="localPreviewImg" src="" alt="Selected retinal fundus scan" class="w-full h-full object-contain" />
+                
+                <!-- Scanning Overlay Animation during API request -->
+                <div id="scanOverlay" class="hidden absolute inset-0 bg-cobalt-950/55 backdrop-blur-[1px] flex flex-col items-center justify-center p-4">
+                  <div class="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-transparent via-cyan-400 to-transparent shadow-[0_0_15px_#22d3ee] animate-scanline"></div>
+                  <div class="bg-slate-900/90 border border-slate-700 rounded-xl px-4 py-3 text-center shadow-lg">
+                    <div class="flex items-center justify-center gap-2 text-cyan-400 font-mono text-sm font-semibold">
+                      <svg class="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24">
+                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                      </svg>
+                      <span>Analyzing Retina...</span>
+                    </div>
+                    <p id="overlayTimerText" class="text-xs font-mono text-slate-300 mt-1">Elapsed: 0.0s</p>
+                  </div>
+                </div>
+              </div>
+
+              <!-- File Metadata Bar -->
+              <div class="flex items-center justify-between px-3 py-2 rounded-lg bg-slate-50 border border-slate-200 text-xs">
+                <div class="flex items-center gap-2 min-w-0">
+                  <svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+                  </svg>
+                  <span id="fileNameLabel" class="font-medium text-slate-700 truncate">fundus_scan.png</span>
+                </div>
+                <span id="fileSizeLabel" class="font-mono text-slate-500 shrink-0 ml-2">0 KB</span>
+              </div>
+            </div>
+
+            <!-- Primary Submit Action -->
+            <button id="analyzeBtn" 
+                    type="button"
+                    disabled
+                    class="mt-4 w-full py-3 px-4 rounded-xl font-semibold text-sm text-white bg-cobalt-700 hover:bg-cobalt-800 disabled:bg-slate-300 disabled:text-slate-500 disabled:cursor-not-allowed shadow-xs transition-all flex items-center justify-center gap-2">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/>
+              </svg>
+              <span id="analyzeBtnText">Run DR Analysis</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Smart Cold-Start & Telemetry Status Banner -->
+        <div id="coldStartBanner" class="bg-white rounded-xl border border-slate-200 p-4 shadow-xs">
+          <div class="flex items-start gap-3">
+            <div id="telemetryIconWrap" class="w-8 h-8 rounded-lg bg-amber-50 border border-amber-200 text-amber-600 flex items-center justify-center shrink-0 mt-0.5">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
+              </svg>
+            </div>
+            <div class="flex-1 min-w-0">
+              <div class="flex items-center justify-between gap-2">
+                <h3 id="telemetryTitle" class="text-xs font-semibold text-slate-900">Hugging Face Inference Cold-Start Notice</h3>
+                <span id="liveTimerBadge" class="hidden px-2 py-0.5 rounded-md bg-cobalt-50 text-cobalt-700 font-mono text-xs font-semibold border border-cobalt-200">
+                  0.0s
+                </span>
+              </div>
+              <p id="telemetryDescription" class="text-xs text-slate-600 mt-1 leading-relaxed">
+                Hosted on Hugging Face Spaces free tier. If inactive, the initial wake-up request takes <span class="font-semibold text-slate-800">30–50 seconds</span>; subsequent scans complete in <span class="font-semibold text-slate-800">2–4 seconds</span>.
+              </p>
+              <!-- Progress indicator during cold start -->
+              <div id="coldStartProgressWrap" class="hidden mt-3">
+                <div class="w-full bg-slate-100 rounded-full h-1.5 overflow-hidden">
+                  <div id="coldStartProgressBar" class="bg-cobalt-600 h-1.5 rounded-full transition-all duration-300" style="width: 5%"></div>
+                </div>
+                <p id="coldStartStageText" class="text-[11px] font-mono text-slate-500 mt-1.5">
+                  Dispatching multipart/form-data payload...
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Error Diagnostic Card (Hidden unless request fails) -->
+        <div id="errorCard" class="hidden bg-red-50 rounded-xl border border-red-200 p-4 shadow-xs">
+          <div class="flex items-start gap-3">
+            <div class="w-8 h-8 rounded-lg bg-red-100 text-red-700 flex items-center justify-center shrink-0">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
+              </svg>
+            </div>
+            <div class="flex-1 min-w-0">
+              <h3 class="text-xs font-bold text-red-900">Inference Request Failed</h3>
+              <p id="errorMessageText" class="text-xs text-red-700 mt-1 leading-relaxed break-words">
+                Unable to reach FastAPI endpoint.
+              </p>
+              <button id="retryBtn" 
+                      type="button"
+                      class="mt-3 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-red-700 hover:bg-red-800 text-white text-xs font-semibold transition-colors">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+                </svg>
+                <span>Retry Inference</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Lesion Color Legend Reference Card -->
+        <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-xs">
+          <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-3">Segmentation Mask Legend</h3>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-2.5 text-xs">
+            <div class="flex items-center justify-between p-2 rounded-lg bg-slate-50 border border-slate-100">
+              <div class="flex items-center gap-2.5">
+                <span class="w-3.5 h-3.5 rounded-sm bg-[#FACC15] border border-yellow-600/30 shrink-0"></span>
+                <span class="font-medium text-slate-800">Hard Exudates</span>
+              </div>
+              <span class="font-mono text-[11px] text-slate-500">mask_0</span>
+            </div>
+            <div class="flex items-center justify-between p-2 rounded-lg bg-slate-50 border border-slate-100">
+              <div class="flex items-center gap-2.5">
+                <span class="w-3.5 h-3.5 rounded-sm bg-[#EF4444] border border-red-700/30 shrink-0"></span>
+                <span class="font-medium text-slate-800">Hemorrhages</span>
+              </div>
+              <span class="font-mono text-[11px] text-slate-500">mask_1</span>
+            </div>
+            <div class="flex items-center justify-between p-2 rounded-lg bg-slate-50 border border-slate-100">
+              <div class="flex items-center gap-2.5">
+                <span class="w-3.5 h-3.5 rounded-sm bg-[#22C55E] border border-green-700/30 shrink-0"></span>
+                <span class="font-medium text-slate-800">Microaneurysms</span>
+              </div>
+              <span class="font-mono text-[11px] text-slate-500">mask_2</span>
+            </div>
+            <div class="flex items-center justify-between p-2 rounded-lg bg-slate-50 border border-slate-100">
+              <div class="flex items-center gap-2.5">
+                <span class="w-3.5 h-3.5 rounded-sm bg-[#06B6D4] border border-cyan-700/30 shrink-0"></span>
+                <span class="font-medium text-slate-800">Soft Exudates</span>
+              </div>
+              <span class="font-mono text-[11px] text-slate-500">mask_3</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- RIGHT COLUMN (8 cols on desktop): Diagnostic Results & Interactive Mask Viewer -->
+      <section class="lg:col-span-8 space-y-5">
+
+        <!-- Empty State Placeholder (Shown before first successful scan) -->
+        <div id="emptyResultsState" class="bg-white rounded-xl border border-slate-200 p-8 sm:p-12 text-center shadow-xs">
+          <div class="w-16 h-16 rounded-2xl bg-slate-100 border border-slate-200 flex items-center justify-center mx-auto mb-4 text-slate-400">
+            <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+            </svg>
+          </div>
+          <h2 class="text-base font-bold text-slate-900">Awaiting Retinal Scan Analysis</h2>
+          <p class="text-sm text-slate-500 max-w-md mx-auto mt-1.5 leading-relaxed">
+            Upload a fundus photograph on the left panel and click <span class="font-semibold text-slate-700">Run DR Analysis</span> to generate ICDR severity grading and multi-lesion segmentation masks.
+          </p>
+          <div class="mt-6 grid grid-cols-2 sm:grid-cols-4 gap-3 max-w-xl mx-auto text-left">
+            <div class="p-3 rounded-lg bg-slate-50 border border-slate-100">
+              <p class="text-[11px] font-mono text-slate-400">STEP 01</p>
+              <p class="text-xs font-semibold text-slate-700 mt-0.5">512×512 Preproc</p>
+            </div>
+            <div class="p-3 rounded-lg bg-slate-50 border border-slate-100">
+              <p class="text-[11px] font-mono text-slate-400">STEP 02</p>
+              <p class="text-xs font-semibold text-slate-700 mt-0.5">ICDR Grade 0–4</p>
+            </div>
+            <div class="p-3 rounded-lg bg-slate-50 border border-slate-100">
+              <p class="text-[11px] font-mono text-slate-400">STEP 03</p>
+              <p class="text-xs font-semibold text-slate-700 mt-0.5">4-Class Lesions</p>
+            </div>
+            <div class="p-3 rounded-lg bg-slate-50 border border-slate-100">
+              <p class="text-[11px] font-mono text-slate-400">STEP 04</p>
+              <p class="text-xs font-semibold text-slate-700 mt-0.5">Layer Mixer</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- ACTIVE RESULTS WORKSPACE (Hidden until API responds) -->
+        <div id="resultsWorkspace" class="hidden space-y-5">
+
+          <!-- 1. Classification Verdict Card -->
+          <div class="bg-white rounded-xl border border-slate-200 p-5 sm:p-6 shadow-xs">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-slate-100">
+              <div>
+                <div class="flex items-center gap-2">
+                  <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Classification Verdict</span>
+                  <span id="latencyPill" class="px-2 py-0.5 rounded-full text-[11px] font-mono bg-slate-100 text-slate-600">
+                    Inference: 2.4s
+                  </span>
+                </div>
+                <div class="mt-2 flex flex-wrap items-center gap-3">
+                  <span id="diagnosisBadge" class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-sm sm:text-base font-bold border">
+                    <span id="diagnosisDot" class="w-2.5 h-2.5 rounded-full"></span>
+                    <span id="diagnosisHumanLabel">Moderate Non-Proliferative DR</span>
+                  </span>
+                  <span id="diagnosisRawCode" class="font-mono text-xs px-2.5 py-1 rounded-md bg-slate-100 text-slate-600 border border-slate-200">
+                    Moderate
+                  </span>
+                </div>
+              </div>
+
+              <!-- Confidence Metric -->
+              <div class="sm:text-right min-w-[160px]">
+                <div class="flex sm:justify-end items-baseline gap-1.5">
+                  <span class="text-xs font-medium text-slate-500">Model Confidence</span>
+                </div>
+                <div class="text-2xl sm:text-3xl font-bold font-mono text-slate-900 mt-0.5" id="confidenceValueText">
+                  94.5%
+                </div>
+                <div class="w-full sm:w-44 h-2 bg-slate-100 rounded-full overflow-hidden mt-1.5 ml-auto">
+                  <div id="confidenceBar" class="h-full rounded-full bg-cobalt-600 transition-all duration-500" style="width: 94.5%"></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Clinical ICDR Severity Scale Indicator (Grade 0 to Grade 4) -->
+            <div class="pt-4">
+              <div class="flex items-center justify-between text-xs mb-2">
+                <span class="font-semibold text-slate-700">International Clinical Diabetic Retinopathy (ICDR) Scale</span>
+                <span id="clinicalNoteText" class="text-slate-500">Retinal abnormalities detected</span>
+              </div>
+              
+              <div class="grid grid-cols-5 gap-1.5 sm:gap-2" id="icdrScaleGrid">
+                <!-- Grade 0 -->
+                <div data-grade="Healthy_No_DR" class="icdr-step rounded-lg border border-slate-200 p-2 text-center transition-all bg-slate-50/60">
+                  <div class="text-[10px] font-mono text-slate-400">GRADE 0</div>
+                  <div class="text-xs font-semibold text-slate-700 truncate mt-0.5">No DR</div>
+                </div>
+                <!-- Grade 1 -->
+                <div data-grade="Mild" class="icdr-step rounded-lg border border-slate-200 p-2 text-center transition-all bg-slate-50/60">
+                  <div class="text-[10px] font-mono text-slate-400">GRADE 1</div>
+                  <div class="text-xs font-semibold text-slate-700 truncate mt-0.5">Mild</div>
+                </div>
+                <!-- Grade 2 -->
+                <div data-grade="Moderate" class="icdr-step rounded-lg border border-slate-200 p-2 text-center transition-all bg-slate-50/60">
+                  <div class="text-[10px] font-mono text-slate-400">GRADE 2</div>
+                  <div class="text-xs font-semibold text-slate-700 truncate mt-0.5">Moderate</div>
+                </div>
+                <!-- Grade 3 -->
+                <div data-grade="Severe" class="icdr-step rounded-lg border border-slate-200 p-2 text-center transition-all bg-slate-50/60">
+                  <div class="text-[10px] font-mono text-slate-400">GRADE 3</div>
+                  <div class="text-xs font-semibold text-slate-700 truncate mt-0.5">Severe</div>
+                </div>
+                <!-- Grade 4 -->
+                <div data-grade="Proliferative_DR" class="icdr-step rounded-lg border border-slate-200 p-2 text-center transition-all bg-slate-50/60">
+                  <div class="text-[10px] font-mono text-slate-400">GRADE 4</div>
+                  <div class="text-xs font-semibold text-slate-700 truncate mt-0.5">Proliferative</div>
+                </div>
+              </div>
+
+              <!-- Ungradable Notice Banner (Shown only if diagnosis === "Ungradable") -->
+              <div id="ungradableNotice" class="hidden mt-3 p-3 rounded-lg bg-slate-100 border border-slate-300 text-xs text-slate-700 flex items-center gap-2">
+                <svg class="w-4 h-4 text-slate-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                </svg>
+                <span><strong>Image Quality Alert (Ungradable):</strong> Insufficient illumination, blur, or media opacity prevented reliable ICDR grading. Please recapture fundus photograph.</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- 2. Interactive Segmentation & Mask Comparison Viewer -->
+          <div class="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
+            
+            <!-- Viewer Header & Mode Switcher Tabs -->
+            <div class="px-5 py-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h2 class="text-sm font-bold text-slate-900">Lesion Segmentation & Mask Viewer</h2>
+                <p class="text-xs text-slate-500">512×512 standardized retinal output & multi-class masks</p>
+              </div>
+
+              <!-- Download Active View Button -->
+              <button id="downloadActiveBtn"
+                      type="button"
+                      class="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold text-cobalt-700 bg-cobalt-50 hover:bg-cobalt-100 border border-cobalt-200 transition-colors self-start sm:self-auto">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
+                </svg>
+                <span id="downloadActiveLabel">Download Overlay PNG</span>
+              </button>
+            </div>
+
+            <!-- View Mode Tabs -->
+            <div class="px-5 pt-3 bg-slate-50/70 border-b border-slate-200 flex overflow-x-auto gap-1.5">
+              <button type="button" data-tab="overlay" class="viewer-tab px-3.5 py-2.5 text-xs font-semibold rounded-t-lg border-b-2 border-cobalt-700 text-cobalt-800 bg-white whitespace-nowrap transition-colors">
+                Combined Overlay
+              </button>
+              <button type="button" data-tab="sidebyside" class="viewer-tab px-3.5 py-2.5 text-xs font-medium rounded-t-lg border-b-2 border-transparent text-slate-600 hover:text-slate-900 whitespace-nowrap transition-colors">
+                Side-by-Side Comparison
+              </button>
+              <button type="button" data-tab="mixer" class="viewer-tab px-3.5 py-2.5 text-xs font-medium rounded-t-lg border-b-2 border-transparent text-slate-600 hover:text-slate-900 whitespace-nowrap transition-colors">
+                Interactive Layer Mixer
+              </button>
+              <button type="button" data-tab="grid" class="viewer-tab px-3.5 py-2.5 text-xs font-medium rounded-t-lg border-b-2 border-transparent text-slate-600 hover:text-slate-900 whitespace-nowrap transition-colors">
+                Individual Masks Grid
+              </button>
+            </div>
+
+            <!-- TAB 1: Combined Overlay View -->
+            <div id="tabPanel-overlay" class="viewer-panel p-5">
+              <div id="overlayAvailableWrap" class="max-w-lg mx-auto">
+                <div class="relative rounded-xl overflow-hidden bg-slate-950 border border-slate-200 aspect-square flex items-center justify-center shadow-inner">
+                  <img id="combinedOverlayImg" src="" alt="Combined Lesion Segmentation Overlay" class="w-full h-full object-contain" />
+                  <span class="absolute top-3 left-3 px-2.5 py-1 rounded-md bg-slate-900/80 backdrop-blur-xs text-white font-mono text-[11px] border border-white/10">
+                    overlay_base64 (512×512)
+                  </span>
+                </div>
+              </div>
+
+              <!-- Clean Fallback when overlay_base64 is empty ("") for Healthy_No_DR or Ungradable -->
+              <div id="overlayEmptyFallback" class="hidden max-w-lg mx-auto">
+                <div class="mb-3 p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900 flex items-start gap-2.5">
+                  <svg class="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                  </svg>
+                  <div id="overlayFallbackMessage">
+                    <strong>No Pathological Lesion Overlay Generated:</strong> Because the scan was classified as <span class="font-mono font-semibold">Healthy_No_DR</span>, the API returned an empty <code class="font-mono">overlay_base64</code> string. Displaying the standardized 512×512 fundus image below.
+                  </div>
+                </div>
+                <div class="relative rounded-xl overflow-hidden bg-slate-950 border border-slate-200 aspect-square flex items-center justify-center">
+                  <img id="fallbackOriginalImg" src="" alt="Standardized 512x512 Fundus Image" class="w-full h-full object-contain" />
+                  <span class="absolute top-3 left-3 px-2.5 py-1 rounded-md bg-slate-900/80 text-white font-mono text-[11px]">
+                    original_b64 (512×512)
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <!-- TAB 2: Side-by-Side Comparison View -->
+            <div id="tabPanel-sidebyside" class="viewer-panel hidden p-5">
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <!-- Left: Original 512x512 -->
+                <div class="space-y-2">
+                  <div class="flex items-center justify-between text-xs">
+                    <span class="font-semibold text-slate-800">Standardized Input</span>
+                    <span class="font-mono text-slate-500">original_b64</span>
+                  </div>
+                  <div class="relative rounded-xl overflow-hidden bg-slate-950 border border-slate-200 aspect-square">
+                    <img id="sbsOriginalImg" src="" alt="Original 512x512 Fundus" class="w-full h-full object-contain" />
+                  </div>
+                </div>
+
+                <!-- Right: Combined Overlay (or Original if empty) -->
+                <div class="space-y-2">
+                  <div class="flex items-center justify-between text-xs">
+                    <span class="font-semibold text-slate-800">Lesion Segmentation Overlay</span>
+                    <span id="sbsRightTag" class="font-mono text-slate-500">overlay_base64</span>
+                  </div>
+                  <div class="relative rounded-xl overflow-hidden bg-slate-950 border border-slate-200 aspect-square">
+                    <img id="sbsOverlayImg" src="" alt="Segmentation Overlay" class="w-full h-full object-contain" />
+                    <div id="sbsEmptyBadge" class="hidden absolute bottom-3 inset-x-3 px-3 py-2 rounded-lg bg-slate-900/85 text-slate-200 text-[11px] text-center border border-white/10">
+                      No lesion overlay returned for this grade
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- TAB 3: Interactive Layer Mixer -->
+            <div id="tabPanel-mixer" class="viewer-panel hidden p-5">
+              <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-center">
+                
+                <!-- Composite Canvas Stack (7 cols) -->
+                <div class="lg:col-span-7">
+                  <div class="relative rounded-xl overflow-hidden bg-slate-950 border border-slate-200 aspect-square max-w-md mx-auto shadow-inner select-none">
+                    <!-- Base Layer: original_b64 -->
+                    <img id="mixerBaseImg" src="" alt="Base Retinal Scan" class="w-full h-full object-contain block" />
+                    
+                    <!-- Stacked Lesion Masks using CSS mix-blend-screen so black background becomes transparent -->
+                    <img id="mixerLayer0" src="" alt="Hard Exudates Layer" 
+                         class="absolute inset-0 w-full h-full object-contain pointer-events-none mix-blend-screen transition-opacity duration-150" 
+                         style="opacity: 0.85;" />
+                    <img id="mixerLayer1" src="" alt="Hemorrhages Layer" 
+                         class="absolute inset-0 w-full h-full object-contain pointer-events-none mix-blend-screen transition-opacity duration-150" 
+                         style="opacity: 0.85;" />
+                    <img id="mixerLayer2" src="" alt="Microaneurysms Layer" 
+                         class="absolute inset-0 w-full h-full object-contain pointer-events-none mix-blend-screen transition-opacity duration-150" 
+                         style="opacity: 0.85;" />
+                    <img id="mixerLayer3" src="" alt="Soft Exudates Layer" 
+                         class="absolute inset-0 w-full h-full object-contain pointer-events-none mix-blend-screen transition-opacity duration-150" 
+                         style="opacity: 0.85;" />
+
+                    <span class="absolute top-3 left-3 px-2.5 py-1 rounded-md bg-slate-900/80 text-white font-mono text-[11px] border border-white/10">
+                      Composite Layer Stack
+                    </span>
+                  </div>
+                </div>
+
+                <!-- Layer Toggles & Opacity Controls (5 cols) -->
+                <div class="lg:col-span-5 space-y-3">
+                  <div class="flex items-center justify-between">
+                    <h3 class="text-xs font-bold uppercase tracking-wider text-slate-600">Lesion Layer Controls</h3>
+                    <button id="resetMixerBtn" type="button" class="text-xs font-medium text-cobalt-700 hover:underline">
+                      Reset All (85%)
+                    </button>
+                  </div>
+
+                  <!-- Layer 0: Hard Exudates -->
+                  <div class="p-3 rounded-xl border border-slate-200 bg-slate-50/70 space-y-2">
+                    <div class="flex items-center justify-between">
+                      <label class="inline-flex items-center gap-2 cursor-pointer">
+                        <input type="checkbox" checked data-layer="0" class="mixer-toggle w-4 h-4 rounded text-cobalt-700 focus:ring-cobalt-600" />
+                        <span class="w-3 h-3 rounded-xs bg-[#FACC15]"></span>
+                        <span class="text-xs font-semibold text-slate-800">Hard Exudates</span>
+                      </label>
+                      <span id="opacityLabel0" class="font-mono text-xs text-slate-600">85%</span>
+                    </div>
+                    <input type="range" min="0" max="100" value="85" data-layer="0" class="mixer-slider clinical-slider w-full" />
+                  </div>
+
+                  <!-- Layer 1: Hemorrhages -->
+                  <div class="p-3 rounded-xl border border-slate-200 bg-slate-50/70 space-y-2">
+                    <div class="flex items-center justify-between">
+                      <label class="inline-flex items-center gap-2 cursor-pointer">
+                        <input type="checkbox" checked data-layer="1" class="mixer-toggle w-4 h-4 rounded text-cobalt-700 focus:ring-cobalt-600" />
+                        <span class="w-3 h-3 rounded-xs bg-[#EF4444]"></span>
+                        <span class="text-xs font-semibold text-slate-800">Hemorrhages</span>
+                      </label>
+                      <span id="opacityLabel1" class="font-mono text-xs text-slate-600">85%</span>
+                    </div>
+                    <input type="range" min="0" max="100" value="85" data-layer="1" class="mixer-slider clinical-slider w-full" />
+                  </div>
+
+                  <!-- Layer 2: Microaneurysms -->
+                  <div class="p-3 rounded-xl border border-slate-200 bg-slate-50/70 space-y-2">
+                    <div class="flex items-center justify-between">
+                      <label class="inline-flex items-center gap-2 cursor-pointer">
+                        <input type="checkbox" checked data-layer="2" class="mixer-toggle w-4 h-4 rounded text-cobalt-700 focus:ring-cobalt-600" />
+                        <span class="w-3 h-3 rounded-xs bg-[#22C55E]"></span>
+                        <span class="text-xs font-semibold text-slate-800">Microaneurysms</span>
+                      </label>
+                      <span id="opacityLabel2" class="font-mono text-xs text-slate-600">85%</span>
+                    </div>
+                    <input type="range" min="0" max="100" value="85" data-layer="2" class="mixer-slider clinical-slider w-full" />
+                  </div>
+
+                  <!-- Layer 3: Soft Exudates -->
+                  <div class="p-3 rounded-xl border border-slate-200 bg-slate-50/70 space-y-2">
+                    <div class="flex items-center justify-between">
+                      <label class="inline-flex items-center gap-2 cursor-pointer">
+                        <input type="checkbox" checked data-layer="3" class="mixer-toggle w-4 h-4 rounded text-cobalt-700 focus:ring-cobalt-600" />
+                        <span class="w-3 h-3 rounded-xs bg-[#06B6D4]"></span>
+                        <span class="text-xs font-semibold text-slate-800">Soft Exudates</span>
+                      </label>
+                      <span id="opacityLabel3" class="font-mono text-xs text-slate-600">85%</span>
+                    </div>
+                    <input type="range" min="0" max="100" value="85" data-layer="3" class="mixer-slider clinical-slider w-full" />
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- TAB 4: Individual Masks 2x2 Grid -->
+            <div id="tabPanel-grid" class="viewer-panel hidden p-5">
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                
+                <!-- Mask 0 Card -->
+                <div class="rounded-xl border border-slate-200 overflow-hidden bg-slate-50">
+                  <div class="px-3.5 py-2.5 bg-white border-b border-slate-200 flex items-center justify-between">
+                    <div class="flex items-center gap-2">
+                      <span class="w-3 h-3 rounded-xs bg-[#FACC15]"></span>
+                      <span class="text-xs font-bold text-slate-800">Hard Exudates</span>
+                      <span class="font-mono text-[11px] text-slate-400">mask_0</span>
+                    </div>
+                    <button type="button" data-mask-download="mask_0" class="mask-dl-btn text-xs font-medium text-cobalt-700 hover:text-cobalt-900 px-2 py-1 rounded-md hover:bg-cobalt-50 transition-colors">
+                      Download
+                    </button>
+                  </div>
+                  <div class="aspect-square mask-checkerboard flex items-center justify-center">
+                    <img id="gridMask0" src="" alt="Hard Exudates Mask" class="w-full h-full object-contain" />
+                  </div>
+                </div>
+
+                <!-- Mask 1 Card -->
+                <div class="rounded-xl border border-slate-200 overflow-hidden bg-slate-50">
+                  <div class="px-3.5 py-2.5 bg-white border-b border-slate-200 flex items-center justify-between">
+                    <div class="flex items-center gap-2">
+                      <span class="w-3 h-3 rounded-xs bg-[#EF4444]"></span>
+                      <span class="text-xs font-bold text-slate-800">Hemorrhages</span>
+                      <span class="font-mono text-[11px] text-slate-400">mask_1</span>
+                    </div>
+                    <button type="button" data-mask-download="mask_1" class="mask-dl-btn text-xs font-medium text-cobalt-700 hover:text-cobalt-900 px-2 py-1 rounded-md hover:bg-cobalt-50 transition-colors">
+                      Download
+                    </button>
+                  </div>
+                  <div class="aspect-square mask-checkerboard flex items-center justify-center">
+                    <img id="gridMask1" src="" alt="Hemorrhages Mask" class="w-full h-full object-contain" />
+                  </div>
+                </div>
+
+                <!-- Mask 2 Card -->
+                <div class="rounded-xl border border-slate-200 overflow-hidden bg-slate-50">
+                  <div class="px-3.5 py-2.5 bg-white border-b border-slate-200 flex items-center justify-between">
+                    <div class="flex items-center gap-2">
+                      <span class="w-3 h-3 rounded-xs bg-[#22C55E]"></span>
+                      <span class="text-xs font-bold text-slate-800">Microaneurysms</span>
+                      <span class="font-mono text-[11px] text-slate-400">mask_2</span>
+                    </div>
+                    <button type="button" data-mask-download="mask_2" class="mask-dl-btn text-xs font-medium text-cobalt-700 hover:text-cobalt-900 px-2 py-1 rounded-md hover:bg-cobalt-50 transition-colors">
+                      Download
+                    </button>
+                  </div>
+                  <div class="aspect-square mask-checkerboard flex items-center justify-center">
+                    <img id="gridMask2" src="" alt="Microaneurysms Mask" class="w-full h-full object-contain" />
+                  </div>
+                </div>
+
+                <!-- Mask 3 Card -->
+                <div class="rounded-xl border border-slate-200 overflow-hidden bg-slate-50">
+                  <div class="px-3.5 py-2.5 bg-white border-b border-slate-200 flex items-center justify-between">
+                    <div class="flex items-center gap-2">
+                      <span class="w-3 h-3 rounded-xs bg-[#06B6D4]"></span>
+                      <span class="text-xs font-bold text-slate-800">Soft Exudates</span>
+                      <span class="font-mono text-[11px] text-slate-400">mask_3</span>
+                    </div>
+                    <button type="button" data-mask-download="mask_3" class="mask-dl-btn text-xs font-medium text-cobalt-700 hover:text-cobalt-900 px-2 py-1 rounded-md hover:bg-cobalt-50 transition-colors">
+                      Download
+                    </button>
+                  </div>
+                  <div class="aspect-square mask-checkerboard flex items-center justify-center">
+                    <img id="gridMask3" src="" alt="Soft Exudates Mask" class="w-full h-full object-contain" />
+                  </div>
+                </div>
+
+              </div>
+            </div>
+          </div>
+
+          <!-- 3. Collapsible Raw JSON Payload Inspector Drawer -->
+          <div class="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
+            <button id="toggleJsonDrawerBtn" 
+                    type="button"
+                    class="w-full px-5 py-3.5 flex items-center justify-between text-left hover:bg-slate-50 transition-colors">
+              <div class="flex items-center gap-2.5">
+                <svg class="w-4 h-4 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4"/>
+                </svg>
+                <span class="text-xs font-bold text-slate-800">Raw JSON Response Inspector</span>
+                <span class="text-[11px] font-mono text-slate-400">(Base64 strings truncated for UI responsiveness)</span>
+              </div>
+              <svg id="jsonChevron" class="w-4 h-4 text-slate-500 transition-transform duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+              </svg>
+            </button>
+
+            <div id="jsonDrawerContent" class="hidden border-t border-slate-200 bg-slate-900 p-4">
+              <div class="flex items-center justify-between mb-2">
+                <span class="text-[11px] font-mono text-slate-400">POST /predict → 200 OK</span>
+                <button id="copyJsonBtn" 
+                        type="button"
+                        class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium border border-slate-700 transition-colors">
+                  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/>
+                  </svg>
+                  <span>Copy JSON Summary</span>
+                </button>
+              </div>
+              <pre id="jsonCodeOutput" class="font-mono text-xs text-emerald-300 overflow-x-auto leading-relaxed max-h-72"></pre>
+            </div>
+          </div>
+
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- Clinical Disclaimer Footer -->
+  <footer class="bg-white border-t border-slate-200 py-4 mt-8">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
+      <p>Model Validation & Research Interface • Endpoint: <code class="font-mono text-slate-700">suleman87-drr-fastapi-backend.hf.space/predict</code></p>
+      <p class="text-slate-400">For research & clinical model evaluation only. Not a standalone medical device.</p>
+    </div>
+  </footer>
+
+  <!-- Application Logic -->
+  <script>window.HMS_MODULE_NAME = 'retina';</script>
+  <script src="/ai/assets/hms_bridge.js"></script>
+  <script src="/ai/assets/retina_module.js"></script>
+</body>
+</html>

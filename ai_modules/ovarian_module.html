@@ -1,0 +1,558 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OvarianAI — Ovarian Tumor Classification & Segmentation Workbench</title>
+
+  <link rel="stylesheet" href="/ai/hms_theme.css" />
+<style>
+    /* Ultrasound sweep scanline animation during active inference */
+    @keyframes ultrasoundSweep {
+      0% { transform: translateY(-100%); opacity: 0; }
+      15% { opacity: 0.95; }
+      85% { opacity: 0.95; }
+      100% { transform: translateY(340px); opacity: 0; }
+    }
+    .animate-ultrasound {
+      animation: ultrasoundSweep 2.2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+    }
+
+    /* Precision clinical range slider */
+    input[type="range"].clinical-range {
+      -webkit-appearance: none;
+      appearance: none;
+      background: transparent;
+      cursor: pointer;
+    }
+    input[type="range"].clinical-range::-webkit-slider-runnable-track {
+      height: 6px;
+      border-radius: 999px;
+      background: #E2E8F0;
+    }
+    input[type="range"].clinical-range::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      margin-top: -5px;
+      background-color: #0F766E;
+      height: 16px;
+      width: 16px;
+      border-radius: 50%;
+      border: 2px solid #FFFFFF;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.35);
+      transition: transform 0.15s ease;
+    }
+    input[type="range"].clinical-range::-webkit-slider-thumb:hover {
+      transform: scale(1.15);
+    }
+
+    /* Subtle checkerboard for transparent PNG masks */
+    .mask-checkerboard {
+      background-color: #090D16;
+      background-image:
+        linear-gradient(45deg, #131B2E 25%, transparent 25%),
+        linear-gradient(-45deg, #131B2E 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #131B2E 75%),
+        linear-gradient(-45deg, transparent 75%, #131B2E 75%);
+      background-size: 16px 16px;
+      background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+    }
+
+    /* Custom scrollbar for JSON inspector */
+    .json-scroll::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    .json-scroll::-webkit-scrollbar-track {
+      background: #0F172A;
+    }
+    .json-scroll::-webkit-scrollbar-thumb {
+      background: #334155;
+      border-radius: 4px;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 font-sans antialiased min-h-screen flex flex-col">
+
+  <!-- Top Clinical Header -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+      <!-- Title & Clinical Identity -->
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-tealmed-700 to-indigomed-700 flex items-center justify-center text-white shadow-xs shrink-0">
+          <i data-lucide="activity" class="w-5 h-5"></i>
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <h1 class="text-sm sm:text-base lg:text-lg font-bold tracking-tight text-slate-900 truncate">
+              Ovarian Tumor Classification &amp; Segmentation Workbench
+            </h1>
+            <span class="hidden md:inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-tealmed-50 text-tealmed-700 border border-tealmed-200 shrink-0">
+              Ultrasound AI
+            </span>
+          </div>
+          <p class="text-xs text-slate-500 hidden sm:block truncate">
+            Pelvic Ultrasound Diagnostic Inference • Adaptive Multi-Mask &amp; Probability Inspector
+          </p>
+        </div>
+      </div>
+
+      <!-- Endpoint Pill & Swagger Docs CTA -->
+      <div class="flex items-center gap-2 sm:gap-3 shrink-0">
+        <div class="hidden xl:flex items-center gap-2 px-3 py-1.5 rounded-lg bg-slate-100 border border-slate-200 text-xs font-mono text-slate-700">
+          <span id="serverHealthDot" class="w-2 h-2 rounded-full bg-amber-400"></span>
+          <span>suleman87-ovarian-fastapi-backend.hf.space/predict</span>
+        </div>
+
+        <a href="https://suleman87-ovarian-fastapi-backend.hf.space/docs"
+           target="_blank"
+           rel="noopener noreferrer"
+           class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 hover:text-tealmed-700 hover:border-tealmed-300 transition-colors shadow-2xs">
+          <i data-lucide="file-code-2" class="w-4 h-4 text-tealmed-700"></i>
+          <span>Swagger /docs</span>
+          <i data-lucide="external-link" class="w-3.5 h-3.5 text-slate-400"></i>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <!-- Toast Notification Container (No alert() dialogs) -->
+  <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Main Responsive Two-Column Workspace -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+      <!-- ===================================================================== -->
+      <!-- LEFT COLUMN (5 cols): Ultrasound Uploader, Telemetry & Diagnosis      -->
+      <!-- ===================================================================== -->
+      <section class="lg:col-span-5 space-y-5">
+
+        <!-- 1. Ultrasound Image Uploader Card -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-hidden">
+          <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+            <div>
+              <h2 class="text-sm font-bold text-slate-900">1. Ovarian Ultrasound Input</h2>
+              <p class="text-xs text-slate-500 mt-0.5">Multipart field <code class="font-mono text-tealmed-700 bg-tealmed-50 px-1 rounded">file</code> • Transvaginal / Transabdominal scan</p>
+            </div>
+            <button id="resetBtn"
+                    type="button"
+                    class="hidden inline-flex items-center gap-1 text-xs font-semibold text-slate-600 hover:text-rose-600 px-2.5 py-1.5 rounded-lg hover:bg-rose-50 border border-transparent hover:border-rose-200 transition-colors">
+              <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+              <span>Clear / Reset</span>
+            </button>
+          </div>
+
+          <div class="p-5">
+            <!-- Hidden File Input -->
+            <input id="fileInput"
+                   type="file"
+                   accept="image/png, image/jpeg, image/jpg, image/webp, image/bmp"
+                   class="hidden" />
+
+            <!-- Dropzone State -->
+            <div id="dropZone"
+                 role="button"
+                 tabindex="0"
+                 class="border-2 border-dashed border-slate-300 hover:border-tealmed-600 bg-slate-50/70 hover:bg-tealmed-50/30 rounded-xl p-6 text-center cursor-pointer transition-all group">
+              <div class="w-12 h-12 rounded-xl bg-white border border-slate-200 shadow-2xs flex items-center justify-center mx-auto mb-3 group-hover:scale-105 transition-transform text-tealmed-700">
+                <i data-lucide="upload-cloud" class="w-6 h-6"></i>
+              </div>
+              <p class="text-sm font-semibold text-slate-800">Drop ovarian ultrasound image here</p>
+              <p class="text-xs text-slate-500 mt-1">or <span class="text-tealmed-700 font-semibold underline">click to browse local files</span></p>
+              <div class="mt-4 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-[11px] font-mono text-slate-500">
+                PNG • JPG • JPEG • WEBP • BMP
+              </div>
+            </div>
+
+            <!-- Selected Ultrasound Preview State -->
+            <div id="previewWrapper" class="hidden space-y-3">
+              <div class="relative rounded-xl overflow-hidden bg-slate-950 border border-slate-200 aspect-[4/3] flex items-center justify-center">
+                <img id="localPreviewImg" src="" alt="Selected Ovarian Ultrasound Scan" class="w-full h-full object-contain" />
+
+                <!-- Active Inference Scanline Overlay -->
+                <div id="inferenceOverlay" class="hidden absolute inset-0 bg-slate-950/65 backdrop-blur-[1px] flex flex-col items-center justify-center p-4">
+                  <div class="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-transparent via-teal-400 to-transparent shadow-[0_0_16px_#2dd4bf] animate-ultrasound"></div>
+                  <div class="bg-slate-900/95 border border-slate-700 rounded-xl px-4 py-3 text-center shadow-lg">
+                    <div class="flex items-center justify-center gap-2 text-teal-400 font-mono text-xs sm:text-sm font-semibold">
+                      <i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i>
+                      <span>Running Tumor Inference...</span>
+                    </div>
+                    <p id="overlayStopwatch" class="text-xs font-mono text-slate-300 mt-1">Elapsed: 0.0s</p>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Image Resolution & File Size Metadata Bar -->
+              <div class="grid grid-cols-3 gap-2 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+                <div class="truncate col-span-1" title="File Name">
+                  <span class="text-[10px] uppercase tracking-wider text-slate-400 block">File</span>
+                  <span id="metaFileName" class="font-medium text-slate-800 truncate block">scan.png</span>
+                </div>
+                <div class="text-center">
+                  <span class="text-[10px] uppercase tracking-wider text-slate-400 block">Resolution</span>
+                  <span id="metaResolution" class="font-mono font-medium text-slate-800">— × —</span>
+                </div>
+                <div class="text-right">
+                  <span class="text-[10px] uppercase tracking-wider text-slate-400 block">Size</span>
+                  <span id="metaFileSize" class="font-mono font-medium text-slate-800">0 KB</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Primary CTA Button -->
+            <button id="analyzeBtn"
+                    type="button"
+                    disabled
+                    class="mt-4 w-full py-3 px-4 rounded-xl font-semibold text-sm text-white bg-tealmed-700 hover:bg-tealmed-800 disabled:bg-slate-300 disabled:text-slate-500 disabled:cursor-not-allowed shadow-xs transition-all flex items-center justify-center gap-2">
+              <i data-lucide="scan-search" class="w-4 h-4"></i>
+              <span id="analyzeBtnText">Run Ultrasound Analysis</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- 2. Hugging Face Cold-Start & Inference Telemetry Card -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-2xs">
+          <div class="flex items-start gap-3">
+            <div id="telemetryBadgeIcon" class="w-8 h-8 rounded-xl bg-amber-50 border border-amber-200 text-amber-600 flex items-center justify-center shrink-0 mt-0.5">
+              <i data-lucide="clock" class="w-4 h-4"></i>
+            </div>
+            <div class="flex-1 min-w-0">
+              <div class="flex items-center justify-between gap-2">
+                <h3 id="telemetryHeading" class="text-xs font-bold text-slate-900">Hugging Face Spaces Cold-Start Telemetry</h3>
+                <span id="stopwatchPill" class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 font-mono text-xs font-semibold border border-slate-200">
+                  0.0s
+                </span>
+              </div>
+              <p id="telemetrySubtext" class="text-xs text-slate-600 mt-1 leading-relaxed">
+                Hosted on Hugging Face Spaces. If the container is sleeping, the first wake-up request takes <span class="font-semibold text-slate-800">30–50 seconds</span>; subsequent warm scans complete in <span class="font-semibold text-slate-800">2–4 seconds</span>.
+              </p>
+
+              <!-- Progress Bar Active During Request -->
+              <div id="telemetryProgressContainer" class="hidden mt-3">
+                <div class="w-full bg-slate-100 rounded-full h-1.5 overflow-hidden">
+                  <div id="telemetryProgressBar" class="bg-tealmed-600 h-1.5 rounded-full transition-all duration-300" style="width: 6%"></div>
+                </div>
+                <p id="telemetryStageNote" class="text-[11px] font-mono text-slate-500 mt-1.5">
+                  Sending multipart/form-data to /predict...
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 3. Error Diagnostic Card with One-Click Retry -->
+        <div id="errorBanner" class="hidden bg-rose-50 rounded-2xl border border-rose-200 p-4 shadow-2xs">
+          <div class="flex items-start gap-3">
+            <div class="w-8 h-8 rounded-xl bg-rose-100 text-rose-700 flex items-center justify-center shrink-0">
+              <i data-lucide="alert-triangle" class="w-4 h-4"></i>
+            </div>
+            <div class="flex-1 min-w-0">
+              <div class="flex items-center justify-between gap-2">
+                <h3 class="text-xs font-bold text-rose-950">Inference Request Failed</h3>
+                <span id="errorStatusBadge" class="font-mono text-[11px] px-2 py-0.5 rounded bg-rose-100 text-rose-800 font-semibold">ERR</span>
+              </div>
+              <p id="errorDetailText" class="text-xs text-rose-800 mt-1 leading-relaxed break-words">
+                Unable to reach the FastAPI endpoint.
+              </p>
+              <button id="retryBtn"
+                      type="button"
+                      class="mt-3 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-700 hover:bg-rose-800 text-white text-xs font-semibold transition-colors shadow-2xs">
+                <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+                <span>Retry Request</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 4. Diagnostic Classification Summary Card (Revealed after API response) -->
+        <div id="diagnosticSummaryCard" class="hidden bg-white rounded-2xl border border-slate-200 p-5 shadow-2xs space-y-4">
+          <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+            <div>
+              <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Classification Verdict</span>
+              <h2 class="text-sm font-bold text-slate-900 mt-0.5">Ovarian Lesion Assessment</h2>
+            </div>
+            <span id="latencyBadge" class="font-mono text-xs px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 border border-slate-200">
+              2.3s
+            </span>
+          </div>
+
+          <!-- Semantic Diagnosis Badge & Confidence -->
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
+            <div>
+              <span class="text-[11px] font-medium text-slate-500 block mb-1">Predicted Class</span>
+              <span id="diagnosisPill" class="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm font-bold border">
+                <span id="diagnosisDot" class="w-2.5 h-2.5 rounded-full"></span>
+                <span id="diagnosisLabelText">Benign</span>
+              </span>
+            </div>
+
+            <div class="sm:text-right">
+              <span class="text-[11px] font-medium text-slate-500 block">Confidence Score</span>
+              <span id="confidenceHeadline" class="text-2xl font-bold font-mono text-slate-900">94.5%</span>
+            </div>
+          </div>
+
+          <!-- Confidence Progress Bar -->
+          <div>
+            <div class="flex justify-between text-xs mb-1.5">
+              <span class="font-medium text-slate-600">Model Certainty</span>
+              <span id="confidenceSubLabel" class="font-mono text-slate-500">0.9450</span>
+            </div>
+            <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+              <div id="confidenceProgressBar" class="h-full rounded-full bg-tealmed-600 transition-all duration-500" style="width: 94.5%"></div>
+            </div>
+          </div>
+
+          <!-- Ranked Class Probabilities Distribution (Rendered if API returns probabilities/scores map) -->
+          <div id="probabilitiesSection" class="hidden pt-2 border-t border-slate-100">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2.5">Class Probability Distribution</h3>
+            <div id="probabilitiesList" class="space-y-2"></div>
+          </div>
+
+          <!-- Dynamic Scalar & Clinical Metadata Grid (Rendered if extra scalar fields exist) -->
+          <div id="metadataMetricsSection" class="hidden pt-2 border-t border-slate-100">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2.5">Model Telemetry &amp; Morphometrics</h3>
+            <div id="metadataMetricsGrid" class="grid grid-cols-2 gap-2"></div>
+          </div>
+        </div>
+
+      </section>
+
+      <!-- ===================================================================== -->
+      <!-- RIGHT COLUMN (7 cols): Multi-View Segmentation & Adaptive Inspector   -->
+      <!-- ===================================================================== -->
+      <section class="lg:col-span-7 space-y-5">
+
+        <!-- Empty Initial State -->
+        <div id="emptyRightState" class="bg-white rounded-2xl border border-slate-200 p-8 sm:p-12 text-center shadow-2xs">
+          <div class="w-16 h-16 rounded-2xl bg-tealmed-50 border border-tealmed-100 flex items-center justify-center mx-auto mb-4 text-tealmed-700">
+            <i data-lucide="layers" class="w-8 h-8"></i>
+          </div>
+          <h2 class="text-base font-bold text-slate-900">Awaiting Ovarian Ultrasound Inference</h2>
+          <p class="text-sm text-slate-500 max-w-md mx-auto mt-1.5 leading-relaxed">
+            Upload an ovarian ultrasound image on the left and click <span class="font-semibold text-slate-700">Run Ultrasound Analysis</span>. The workbench automatically adapts to your API's returned classification keys, probability distributions, and segmentation masks.
+          </p>
+
+          <div class="mt-6 grid grid-cols-1 sm:grid-cols-3 gap-3 max-w-lg mx-auto text-left">
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/70">
+              <div class="text-[11px] font-mono text-tealmed-700 font-semibold">ADAPTIVE PARSER</div>
+              <p class="text-xs text-slate-600 mt-0.5">Auto-maps diagnosis, confidence &amp; probabilities</p>
+            </div>
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/70">
+              <div class="text-[11px] font-mono text-indigomed-700 font-semibold">CANVAS COMPOSITOR</div>
+              <p class="text-xs text-slate-600 mt-0.5">Live mask tint &amp; opacity blending over ultrasound</p>
+            </div>
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/70">
+              <div class="text-[11px] font-mono text-slate-700 font-semibold">SCHEMA INSPECTOR</div>
+              <p class="text-xs text-slate-600 mt-0.5">Live JSON tree &amp; cURL test generator</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Active Multi-View Segmentation & Schema Inspector Workspace -->
+        <div id="activeRightWorkspace" class="hidden bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-hidden">
+
+          <!-- Top Bar: Viewer Title & Quick Export -->
+          <div class="px-5 py-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h2 class="text-sm font-bold text-slate-900">Segmentation &amp; Adaptive Response Inspector</h2>
+              <p id="detectedAssetsSummary" class="text-xs text-slate-500 mt-0.5">Detected 2 visual outputs from API response</p>
+            </div>
+
+            <div class="flex items-center gap-2">
+              <button id="copyCurlBtn"
+                      type="button"
+                      class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 border border-slate-200 transition-colors">
+                <i data-lucide="terminal" class="w-3.5 h-3.5 text-slate-600"></i>
+                <span>Copy cURL</span>
+              </button>
+              <button id="exportPrimaryPngBtn"
+                      type="button"
+                      class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold text-white bg-indigomed-600 hover:bg-indigomed-700 transition-colors shadow-2xs">
+                <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                <span>Export Composite PNG</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- 4-Tab Navigation Header -->
+          <div class="px-5 pt-2.5 bg-slate-50 border-b border-slate-200 flex overflow-x-auto gap-1.5">
+            <button type="button" data-tab="overlay" class="viewer-tab px-3.5 py-2.5 text-xs font-semibold rounded-t-xl border-b-2 border-tealmed-700 text-tealmed-800 bg-white whitespace-nowrap transition-colors">
+              1. Overlay &amp; Blended View
+            </button>
+            <button type="button" data-tab="compare" class="viewer-tab px-3.5 py-2.5 text-xs font-medium rounded-t-xl border-b-2 border-transparent text-slate-600 hover:text-slate-900 whitespace-nowrap transition-colors">
+              2. Side-by-Side Comparison
+            </button>
+            <button type="button" data-tab="masks" class="viewer-tab px-3.5 py-2.5 text-xs font-medium rounded-t-xl border-b-2 border-transparent text-slate-600 hover:text-slate-900 whitespace-nowrap transition-colors">
+              3. Raw Masks &amp; Layers <span id="maskCountPill" class="ml-1 px-1.5 py-0.2 rounded-full text-[10px] font-mono bg-slate-200 text-slate-700">0</span>
+            </button>
+            <button type="button" data-tab="json" class="viewer-tab px-3.5 py-2.5 text-xs font-medium rounded-t-xl border-b-2 border-transparent text-slate-600 hover:text-slate-900 whitespace-nowrap transition-colors">
+              4. Live JSON Schema &amp; Payload
+            </button>
+          </div>
+
+          <!-- =============================================================== -->
+          <!-- TAB 1: Overlay & Dynamic HTML5 Canvas Compositor                -->
+          <!-- =============================================================== -->
+          <div id="tabPanel-overlay" class="viewer-panel p-5 space-y-4">
+            <!-- Mode Notice & Controls Bar -->
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 rounded-xl bg-slate-50 border border-slate-200">
+              <div class="flex items-center gap-2">
+                <span id="overlayModeBadge" class="px-2 py-0.5 rounded-md text-[11px] font-mono font-semibold bg-tealmed-100 text-tealmed-800">
+                  CANVAS COMPOSITE
+                </span>
+                <span id="overlaySourceNote" class="text-xs text-slate-600">
+                  Interactive mask blending over ultrasound
+                </span>
+              </div>
+
+              <!-- Mask Selector (if multiple masks exist) -->
+              <div id="maskSelectorWrap" class="hidden flex items-center gap-2">
+                <label for="activeMaskSelect" class="text-xs font-medium text-slate-600">Layer:</label>
+                <select id="activeMaskSelect" class="text-xs font-mono bg-white border border-slate-300 rounded-lg px-2 py-1 text-slate-800 focus:outline-none focus:border-tealmed-600"></select>
+              </div>
+            </div>
+
+            <!-- Interactive HTML5 Canvas Viewport -->
+            <div class="relative rounded-2xl overflow-hidden bg-slate-950 border border-slate-200 aspect-[4/3] max-h-[460px] mx-auto flex items-center justify-center shadow-inner">
+              <canvas id="compositeCanvas" class="max-w-full max-h-full object-contain block"></canvas>
+              <div id="canvasOverlayTag" class="absolute top-3 left-3 px-2.5 py-1 rounded-lg bg-slate-900/85 backdrop-blur-xs text-white font-mono text-[11px] border border-white/10">
+                512 × 512
+              </div>
+            </div>
+
+            <!-- Interactive Opacity & Tint Controls (Enabled when compositing a mask or blending) -->
+            <div id="compositorControlsCard" class="p-4 rounded-xl bg-slate-50 border border-slate-200 grid grid-cols-1 sm:grid-cols-12 gap-4 items-center">
+              <div class="sm:col-span-7 space-y-1.5">
+                <div class="flex items-center justify-between text-xs">
+                  <span class="font-semibold text-slate-700">Segmentation Overlay Opacity</span>
+                  <span id="opacityPercentLabel" class="font-mono font-semibold text-tealmed-700">65%</span>
+                </div>
+                <input id="overlayOpacitySlider"
+                       type="range"
+                       min="0"
+                       max="100"
+                       value="65"
+                       class="clinical-range w-full" />
+              </div>
+
+              <div class="sm:col-span-5 flex flex-col sm:items-end gap-1.5">
+                <span class="text-xs font-semibold text-slate-700">Mask Highlight Tint</span>
+                <div class="flex items-center gap-1.5" id="tintPalette">
+                  <button type="button" data-tint="none" title="Original Mask Colors" class="tint-btn px-2 py-1 rounded-lg text-[11px] font-mono font-semibold border border-tealmed-600 bg-tealmed-50 text-tealmed-800">
+                    Raw
+                  </button>
+                  <button type="button" data-tint="#14B8A6" title="Medical Teal" class="tint-btn w-6 h-6 rounded-lg bg-teal-500 border-2 border-white shadow-xs"></button>
+                  <button type="button" data-tint="#F43F5E" title="Diagnostic Rose" class="tint-btn w-6 h-6 rounded-lg bg-rose-500 border-2 border-white shadow-xs"></button>
+                  <button type="button" data-tint="#F59E0B" title="Amber Highlight" class="tint-btn w-6 h-6 rounded-lg bg-amber-500 border-2 border-white shadow-xs"></button>
+                  <button type="button" data-tint="#6366F1" title="Indigo Highlight" class="tint-btn w-6 h-6 rounded-lg bg-indigo-500 border-2 border-white shadow-xs"></button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- =============================================================== -->
+          <!-- TAB 2: Side-by-Side Comparison                                  -->
+          <!-- =============================================================== -->
+          <div id="tabPanel-compare" class="viewer-panel hidden p-5">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <!-- Left Pane: Original Ultrasound -->
+              <div class="space-y-2">
+                <div class="flex items-center justify-between">
+                  <div>
+                    <span class="text-xs font-bold text-slate-800 block">Original Ultrasound</span>
+                    <span id="compareLeftKey" class="font-mono text-[11px] text-slate-500">input_ultrasound</span>
+                  </div>
+                  <button id="downloadLeftCompareBtn"
+                          type="button"
+                          class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 transition-colors">
+                    <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                    <span>PNG</span>
+                  </button>
+                </div>
+                <div class="rounded-xl overflow-hidden bg-slate-950 border border-slate-200 aspect-square flex items-center justify-center">
+                  <img id="compareLeftImg" src="" alt="Original Ultrasound" class="w-full h-full object-contain" />
+                </div>
+              </div>
+
+              <!-- Right Pane: Segmented Overlay / Mask -->
+              <div class="space-y-2">
+                <div class="flex items-center justify-between">
+                  <div>
+                    <span class="text-xs font-bold text-slate-800 block">Segmented Tumor Region</span>
+                    <span id="compareRightKey" class="font-mono text-[11px] text-slate-500">overlay / mask</span>
+                  </div>
+                  <button id="downloadRightCompareBtn"
+                          type="button"
+                          class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium text-tealmed-700 bg-tealmed-50 hover:bg-tealmed-100 border border-tealmed-200 transition-colors">
+                    <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                    <span>PNG</span>
+                  </button>
+                </div>
+                <div class="rounded-xl overflow-hidden bg-slate-950 border border-slate-200 aspect-square flex items-center justify-center">
+                  <img id="compareRightImg" src="" alt="Segmented Overlay or Mask" class="w-full h-full object-contain" />
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- =============================================================== -->
+          <!-- TAB 3: Raw Masks & Layers Grid                                  -->
+          <!-- =============================================================== -->
+          <div id="tabPanel-masks" class="viewer-panel hidden p-5">
+            <div id="rawMasksGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-4"></div>
+          </div>
+
+          <!-- =============================================================== -->
+          <!-- TAB 4: Live JSON Schema & Raw Payload                           -->
+          <!-- =============================================================== -->
+          <div id="tabPanel-json" class="viewer-panel hidden p-5 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-900 text-slate-200 px-4 py-2.5 rounded-xl">
+              <div class="flex items-center gap-2">
+                <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+                <span class="font-mono text-xs">HTTP 200 OK • application/json</span>
+              </div>
+
+              <div class="flex items-center gap-2">
+                <button id="toggleFullJsonBtn"
+                        type="button"
+                        class="px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition-colors">
+                  Show Full Base64 Strings
+                </button>
+                <button id="copyJsonPayloadBtn"
+                        type="button"
+                        class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold bg-tealmed-700 hover:bg-tealmed-600 text-white transition-colors">
+                  <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                  <span>Copy JSON</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Syntax Highlighted JSON Viewer -->
+            <div class="rounded-xl bg-slate-950 border border-slate-800 p-4 overflow-x-auto json-scroll max-h-[480px]">
+              <pre id="jsonViewerPre" class="font-mono text-xs leading-relaxed text-slate-200"></pre>
+            </div>
+          </div>
+
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- Clinical Footer -->
+  <footer class="bg-white border-t border-slate-200 py-4 mt-8">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
+      <p>Ovarian Tumor Classification &amp; Segmentation Testing Suite • <code class="font-mono text-slate-700">POST /predict</code></p>
+      <p class="text-slate-400">Research &amp; diagnostic validation workbench. Not intended for standalone clinical diagnosis.</p>
+    </div>
+  </footer>
+
+  <!-- ======================================================================= -->
+  <!-- APPLICATION JAVASCRIPT                                                  -->
+  <!-- ======================================================================= -->
+  <script>window.HMS_MODULE_NAME = 'ovarian';</script>
+  <script src="/ai/assets/hms_bridge.js"></script>
+  <script src="/ai/assets/ovarian_module.js"></script>
+</body>
+</html>

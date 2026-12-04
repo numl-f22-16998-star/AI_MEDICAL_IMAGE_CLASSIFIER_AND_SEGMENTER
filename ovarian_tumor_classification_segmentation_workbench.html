@@ -1,0 +1,1612 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OvarianAI — Ovarian Tumor Classification & Segmentation Workbench</title>
+
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            tealmed: {
+              50: '#F0FDFA',
+              100: '#CCFBF1',
+              200: '#99F6E4',
+              600: '#0D9488',
+              700: '#0F766E',
+              800: '#115E59',
+              900: '#134E4A',
+            },
+            indigomed: {
+              50: '#EEF2FF',
+              100: '#E0E7FF',
+              600: '#4F46E5',
+              700: '#4338CA',
+              800: '#3730A3',
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <!-- Lucide Icons CDN -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <style>
+    /* Ultrasound sweep scanline animation during active inference */
+    @keyframes ultrasoundSweep {
+      0% { transform: translateY(-100%); opacity: 0; }
+      15% { opacity: 0.95; }
+      85% { opacity: 0.95; }
+      100% { transform: translateY(340px); opacity: 0; }
+    }
+    .animate-ultrasound {
+      animation: ultrasoundSweep 2.2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+    }
+
+    /* Precision clinical range slider */
+    input[type="range"].clinical-range {
+      -webkit-appearance: none;
+      appearance: none;
+      background: transparent;
+      cursor: pointer;
+    }
+    input[type="range"].clinical-range::-webkit-slider-runnable-track {
+      height: 6px;
+      border-radius: 999px;
+      background: #E2E8F0;
+    }
+    input[type="range"].clinical-range::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      margin-top: -5px;
+      background-color: #0F766E;
+      height: 16px;
+      width: 16px;
+      border-radius: 50%;
+      border: 2px solid #FFFFFF;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.35);
+      transition: transform 0.15s ease;
+    }
+    input[type="range"].clinical-range::-webkit-slider-thumb:hover {
+      transform: scale(1.15);
+    }
+
+    /* Subtle checkerboard for transparent PNG masks */
+    .mask-checkerboard {
+      background-color: #090D16;
+      background-image:
+        linear-gradient(45deg, #131B2E 25%, transparent 25%),
+        linear-gradient(-45deg, #131B2E 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #131B2E 75%),
+        linear-gradient(-45deg, transparent 75%, #131B2E 75%);
+      background-size: 16px 16px;
+      background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+    }
+
+    /* Custom scrollbar for JSON inspector */
+    .json-scroll::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    .json-scroll::-webkit-scrollbar-track {
+      background: #0F172A;
+    }
+    .json-scroll::-webkit-scrollbar-thumb {
+      background: #334155;
+      border-radius: 4px;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 font-sans antialiased min-h-screen flex flex-col">
+
+  <!-- Top Clinical Header -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+      <!-- Title & Clinical Identity -->
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-tealmed-700 to-indigomed-700 flex items-center justify-center text-white shadow-xs shrink-0">
+          <i data-lucide="activity" class="w-5 h-5"></i>
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <h1 class="text-sm sm:text-base lg:text-lg font-bold tracking-tight text-slate-900 truncate">
+              Ovarian Tumor Classification &amp; Segmentation Workbench
+            </h1>
+            <span class="hidden md:inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-tealmed-50 text-tealmed-700 border border-tealmed-200 shrink-0">
+              Ultrasound AI
+            </span>
+          </div>
+          <p class="text-xs text-slate-500 hidden sm:block truncate">
+            Pelvic Ultrasound Diagnostic Inference • Adaptive Multi-Mask &amp; Probability Inspector
+          </p>
+        </div>
+      </div>
+
+      <!-- Endpoint Pill & Swagger Docs CTA -->
+      <div class="flex items-center gap-2 sm:gap-3 shrink-0">
+        <div class="hidden xl:flex items-center gap-2 px-3 py-1.5 rounded-lg bg-slate-100 border border-slate-200 text-xs font-mono text-slate-700">
+          <span id="serverHealthDot" class="w-2 h-2 rounded-full bg-amber-400"></span>
+          <span>suleman87-ovarian-fastapi-backend.hf.space/predict</span>
+        </div>
+
+        <a href="https://suleman87-ovarian-fastapi-backend.hf.space/docs"
+           target="_blank"
+           rel="noopener noreferrer"
+           class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 hover:text-tealmed-700 hover:border-tealmed-300 transition-colors shadow-2xs">
+          <i data-lucide="file-code-2" class="w-4 h-4 text-tealmed-700"></i>
+          <span>Swagger /docs</span>
+          <i data-lucide="external-link" class="w-3.5 h-3.5 text-slate-400"></i>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <!-- Toast Notification Container (No alert() dialogs) -->
+  <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Main Responsive Two-Column Workspace -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+      <!-- ===================================================================== -->
+      <!-- LEFT COLUMN (5 cols): Ultrasound Uploader, Telemetry & Diagnosis      -->
+      <!-- ===================================================================== -->
+      <section class="lg:col-span-5 space-y-5">
+
+        <!-- 1. Ultrasound Image Uploader Card -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-hidden">
+          <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+            <div>
+              <h2 class="text-sm font-bold text-slate-900">1. Ovarian Ultrasound Input</h2>
+              <p class="text-xs text-slate-500 mt-0.5">Multipart field <code class="font-mono text-tealmed-700 bg-tealmed-50 px-1 rounded">file</code> • Transvaginal / Transabdominal scan</p>
+            </div>
+            <button id="resetBtn"
+                    type="button"
+                    class="hidden inline-flex items-center gap-1 text-xs font-semibold text-slate-600 hover:text-rose-600 px-2.5 py-1.5 rounded-lg hover:bg-rose-50 border border-transparent hover:border-rose-200 transition-colors">
+              <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+              <span>Clear / Reset</span>
+            </button>
+          </div>
+
+          <div class="p-5">
+            <!-- Hidden File Input -->
+            <input id="fileInput"
+                   type="file"
+                   accept="image/png, image/jpeg, image/jpg, image/webp, image/bmp"
+                   class="hidden" />
+
+            <!-- Dropzone State -->
+            <div id="dropZone"
+                 role="button"
+                 tabindex="0"
+                 class="border-2 border-dashed border-slate-300 hover:border-tealmed-600 bg-slate-50/70 hover:bg-tealmed-50/30 rounded-xl p-6 text-center cursor-pointer transition-all group">
+              <div class="w-12 h-12 rounded-xl bg-white border border-slate-200 shadow-2xs flex items-center justify-center mx-auto mb-3 group-hover:scale-105 transition-transform text-tealmed-700">
+                <i data-lucide="upload-cloud" class="w-6 h-6"></i>
+              </div>
+              <p class="text-sm font-semibold text-slate-800">Drop ovarian ultrasound image here</p>
+              <p class="text-xs text-slate-500 mt-1">or <span class="text-tealmed-700 font-semibold underline">click to browse local files</span></p>
+              <div class="mt-4 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-[11px] font-mono text-slate-500">
+                PNG • JPG • JPEG • WEBP • BMP
+              </div>
+            </div>
+
+            <!-- Selected Ultrasound Preview State -->
+            <div id="previewWrapper" class="hidden space-y-3">
+              <div class="relative rounded-xl overflow-hidden bg-slate-950 border border-slate-200 aspect-[4/3] flex items-center justify-center">
+                <img id="localPreviewImg" src="" alt="Selected Ovarian Ultrasound Scan" class="w-full h-full object-contain" />
+
+                <!-- Active Inference Scanline Overlay -->
+                <div id="inferenceOverlay" class="hidden absolute inset-0 bg-slate-950/65 backdrop-blur-[1px] flex flex-col items-center justify-center p-4">
+                  <div class="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-transparent via-teal-400 to-transparent shadow-[0_0_16px_#2dd4bf] animate-ultrasound"></div>
+                  <div class="bg-slate-900/95 border border-slate-700 rounded-xl px-4 py-3 text-center shadow-lg">
+                    <div class="flex items-center justify-center gap-2 text-teal-400 font-mono text-xs sm:text-sm font-semibold">
+                      <i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i>
+                      <span>Running Tumor Inference...</span>
+                    </div>
+                    <p id="overlayStopwatch" class="text-xs font-mono text-slate-300 mt-1">Elapsed: 0.0s</p>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Image Resolution & File Size Metadata Bar -->
+              <div class="grid grid-cols-3 gap-2 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+                <div class="truncate col-span-1" title="File Name">
+                  <span class="text-[10px] uppercase tracking-wider text-slate-400 block">File</span>
+                  <span id="metaFileName" class="font-medium text-slate-800 truncate block">scan.png</span>
+                </div>
+                <div class="text-center">
+                  <span class="text-[10px] uppercase tracking-wider text-slate-400 block">Resolution</span>
+                  <span id="metaResolution" class="font-mono font-medium text-slate-800">— × —</span>
+                </div>
+                <div class="text-right">
+                  <span class="text-[10px] uppercase tracking-wider text-slate-400 block">Size</span>
+                  <span id="metaFileSize" class="font-mono font-medium text-slate-800">0 KB</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Primary CTA Button -->
+            <button id="analyzeBtn"
+                    type="button"
+                    disabled
+                    class="mt-4 w-full py-3 px-4 rounded-xl font-semibold text-sm text-white bg-tealmed-700 hover:bg-tealmed-800 disabled:bg-slate-300 disabled:text-slate-500 disabled:cursor-not-allowed shadow-xs transition-all flex items-center justify-center gap-2">
+              <i data-lucide="scan-search" class="w-4 h-4"></i>
+              <span id="analyzeBtnText">Run Ultrasound Analysis</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- 2. Hugging Face Cold-Start & Inference Telemetry Card -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-2xs">
+          <div class="flex items-start gap-3">
+            <div id="telemetryBadgeIcon" class="w-8 h-8 rounded-xl bg-amber-50 border border-amber-200 text-amber-600 flex items-center justify-center shrink-0 mt-0.5">
+              <i data-lucide="clock" class="w-4 h-4"></i>
+            </div>
+            <div class="flex-1 min-w-0">
+              <div class="flex items-center justify-between gap-2">
+                <h3 id="telemetryHeading" class="text-xs font-bold text-slate-900">Hugging Face Spaces Cold-Start Telemetry</h3>
+                <span id="stopwatchPill" class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 font-mono text-xs font-semibold border border-slate-200">
+                  0.0s
+                </span>
+              </div>
+              <p id="telemetrySubtext" class="text-xs text-slate-600 mt-1 leading-relaxed">
+                Hosted on Hugging Face Spaces. If the container is sleeping, the first wake-up request takes <span class="font-semibold text-slate-800">30–50 seconds</span>; subsequent warm scans complete in <span class="font-semibold text-slate-800">2–4 seconds</span>.
+              </p>
+
+              <!-- Progress Bar Active During Request -->
+              <div id="telemetryProgressContainer" class="hidden mt-3">
+                <div class="w-full bg-slate-100 rounded-full h-1.5 overflow-hidden">
+                  <div id="telemetryProgressBar" class="bg-tealmed-600 h-1.5 rounded-full transition-all duration-300" style="width: 6%"></div>
+                </div>
+                <p id="telemetryStageNote" class="text-[11px] font-mono text-slate-500 mt-1.5">
+                  Sending multipart/form-data to /predict...
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 3. Error Diagnostic Card with One-Click Retry -->
+        <div id="errorBanner" class="hidden bg-rose-50 rounded-2xl border border-rose-200 p-4 shadow-2xs">
+          <div class="flex items-start gap-3">
+            <div class="w-8 h-8 rounded-xl bg-rose-100 text-rose-700 flex items-center justify-center shrink-0">
+              <i data-lucide="alert-triangle" class="w-4 h-4"></i>
+            </div>
+            <div class="flex-1 min-w-0">
+              <div class="flex items-center justify-between gap-2">
+                <h3 class="text-xs font-bold text-rose-950">Inference Request Failed</h3>
+                <span id="errorStatusBadge" class="font-mono text-[11px] px-2 py-0.5 rounded bg-rose-100 text-rose-800 font-semibold">ERR</span>
+              </div>
+              <p id="errorDetailText" class="text-xs text-rose-800 mt-1 leading-relaxed break-words">
+                Unable to reach the FastAPI endpoint.
+              </p>
+              <button id="retryBtn"
+                      type="button"
+                      class="mt-3 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-700 hover:bg-rose-800 text-white text-xs font-semibold transition-colors shadow-2xs">
+                <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+                <span>Retry Request</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 4. Diagnostic Classification Summary Card (Revealed after API response) -->
+        <div id="diagnosticSummaryCard" class="hidden bg-white rounded-2xl border border-slate-200 p-5 shadow-2xs space-y-4">
+          <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+            <div>
+              <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Classification Verdict</span>
+              <h2 class="text-sm font-bold text-slate-900 mt-0.5">Ovarian Lesion Assessment</h2>
+            </div>
+            <span id="latencyBadge" class="font-mono text-xs px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 border border-slate-200">
+              2.3s
+            </span>
+          </div>
+
+          <!-- Semantic Diagnosis Badge & Confidence -->
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
+            <div>
+              <span class="text-[11px] font-medium text-slate-500 block mb-1">Predicted Class</span>
+              <span id="diagnosisPill" class="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm font-bold border">
+                <span id="diagnosisDot" class="w-2.5 h-2.5 rounded-full"></span>
+                <span id="diagnosisLabelText">Benign</span>
+              </span>
+            </div>
+
+            <div class="sm:text-right">
+              <span class="text-[11px] font-medium text-slate-500 block">Confidence Score</span>
+              <span id="confidenceHeadline" class="text-2xl font-bold font-mono text-slate-900">94.5%</span>
+            </div>
+          </div>
+
+          <!-- Confidence Progress Bar -->
+          <div>
+            <div class="flex justify-between text-xs mb-1.5">
+              <span class="font-medium text-slate-600">Model Certainty</span>
+              <span id="confidenceSubLabel" class="font-mono text-slate-500">0.9450</span>
+            </div>
+            <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+              <div id="confidenceProgressBar" class="h-full rounded-full bg-tealmed-600 transition-all duration-500" style="width: 94.5%"></div>
+            </div>
+          </div>
+
+          <!-- Ranked Class Probabilities Distribution (Rendered if API returns probabilities/scores map) -->
+          <div id="probabilitiesSection" class="hidden pt-2 border-t border-slate-100">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2.5">Class Probability Distribution</h3>
+            <div id="probabilitiesList" class="space-y-2"></div>
+          </div>
+
+          <!-- Dynamic Scalar & Clinical Metadata Grid (Rendered if extra scalar fields exist) -->
+          <div id="metadataMetricsSection" class="hidden pt-2 border-t border-slate-100">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2.5">Model Telemetry &amp; Morphometrics</h3>
+            <div id="metadataMetricsGrid" class="grid grid-cols-2 gap-2"></div>
+          </div>
+        </div>
+
+      </section>
+
+      <!-- ===================================================================== -->
+      <!-- RIGHT COLUMN (7 cols): Multi-View Segmentation & Adaptive Inspector   -->
+      <!-- ===================================================================== -->
+      <section class="lg:col-span-7 space-y-5">
+
+        <!-- Empty Initial State -->
+        <div id="emptyRightState" class="bg-white rounded-2xl border border-slate-200 p-8 sm:p-12 text-center shadow-2xs">
+          <div class="w-16 h-16 rounded-2xl bg-tealmed-50 border border-tealmed-100 flex items-center justify-center mx-auto mb-4 text-tealmed-700">
+            <i data-lucide="layers" class="w-8 h-8"></i>
+          </div>
+          <h2 class="text-base font-bold text-slate-900">Awaiting Ovarian Ultrasound Inference</h2>
+          <p class="text-sm text-slate-500 max-w-md mx-auto mt-1.5 leading-relaxed">
+            Upload an ovarian ultrasound image on the left and click <span class="font-semibold text-slate-700">Run Ultrasound Analysis</span>. The workbench automatically adapts to your API's returned classification keys, probability distributions, and segmentation masks.
+          </p>
+
+          <div class="mt-6 grid grid-cols-1 sm:grid-cols-3 gap-3 max-w-lg mx-auto text-left">
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/70">
+              <div class="text-[11px] font-mono text-tealmed-700 font-semibold">ADAPTIVE PARSER</div>
+              <p class="text-xs text-slate-600 mt-0.5">Auto-maps diagnosis, confidence &amp; probabilities</p>
+            </div>
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/70">
+              <div class="text-[11px] font-mono text-indigomed-700 font-semibold">CANVAS COMPOSITOR</div>
+              <p class="text-xs text-slate-600 mt-0.5">Live mask tint &amp; opacity blending over ultrasound</p>
+            </div>
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/70">
+              <div class="text-[11px] font-mono text-slate-700 font-semibold">SCHEMA INSPECTOR</div>
+              <p class="text-xs text-slate-600 mt-0.5">Live JSON tree &amp; cURL test generator</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Active Multi-View Segmentation & Schema Inspector Workspace -->
+        <div id="activeRightWorkspace" class="hidden bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-hidden">
+
+          <!-- Top Bar: Viewer Title & Quick Export -->
+          <div class="px-5 py-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h2 class="text-sm font-bold text-slate-900">Segmentation &amp; Adaptive Response Inspector</h2>
+              <p id="detectedAssetsSummary" class="text-xs text-slate-500 mt-0.5">Detected 2 visual outputs from API response</p>
+            </div>
+
+            <div class="flex items-center gap-2">
+              <button id="copyCurlBtn"
+                      type="button"
+                      class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 border border-slate-200 transition-colors">
+                <i data-lucide="terminal" class="w-3.5 h-3.5 text-slate-600"></i>
+                <span>Copy cURL</span>
+              </button>
+              <button id="exportPrimaryPngBtn"
+                      type="button"
+                      class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold text-white bg-indigomed-600 hover:bg-indigomed-700 transition-colors shadow-2xs">
+                <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                <span>Export Composite PNG</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- 4-Tab Navigation Header -->
+          <div class="px-5 pt-2.5 bg-slate-50 border-b border-slate-200 flex overflow-x-auto gap-1.5">
+            <button type="button" data-tab="overlay" class="viewer-tab px-3.5 py-2.5 text-xs font-semibold rounded-t-xl border-b-2 border-tealmed-700 text-tealmed-800 bg-white whitespace-nowrap transition-colors">
+              1. Overlay &amp; Blended View
+            </button>
+            <button type="button" data-tab="compare" class="viewer-tab px-3.5 py-2.5 text-xs font-medium rounded-t-xl border-b-2 border-transparent text-slate-600 hover:text-slate-900 whitespace-nowrap transition-colors">
+              2. Side-by-Side Comparison
+            </button>
+            <button type="button" data-tab="masks" class="viewer-tab px-3.5 py-2.5 text-xs font-medium rounded-t-xl border-b-2 border-transparent text-slate-600 hover:text-slate-900 whitespace-nowrap transition-colors">
+              3. Raw Masks &amp; Layers <span id="maskCountPill" class="ml-1 px-1.5 py-0.2 rounded-full text-[10px] font-mono bg-slate-200 text-slate-700">0</span>
+            </button>
+            <button type="button" data-tab="json" class="viewer-tab px-3.5 py-2.5 text-xs font-medium rounded-t-xl border-b-2 border-transparent text-slate-600 hover:text-slate-900 whitespace-nowrap transition-colors">
+              4. Live JSON Schema &amp; Payload
+            </button>
+          </div>
+
+          <!-- =============================================================== -->
+          <!-- TAB 1: Overlay & Dynamic HTML5 Canvas Compositor                -->
+          <!-- =============================================================== -->
+          <div id="tabPanel-overlay" class="viewer-panel p-5 space-y-4">
+            <!-- Mode Notice & Controls Bar -->
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 rounded-xl bg-slate-50 border border-slate-200">
+              <div class="flex items-center gap-2">
+                <span id="overlayModeBadge" class="px-2 py-0.5 rounded-md text-[11px] font-mono font-semibold bg-tealmed-100 text-tealmed-800">
+                  CANVAS COMPOSITE
+                </span>
+                <span id="overlaySourceNote" class="text-xs text-slate-600">
+                  Interactive mask blending over ultrasound
+                </span>
+              </div>
+
+              <!-- Mask Selector (if multiple masks exist) -->
+              <div id="maskSelectorWrap" class="hidden flex items-center gap-2">
+                <label for="activeMaskSelect" class="text-xs font-medium text-slate-600">Layer:</label>
+                <select id="activeMaskSelect" class="text-xs font-mono bg-white border border-slate-300 rounded-lg px-2 py-1 text-slate-800 focus:outline-none focus:border-tealmed-600"></select>
+              </div>
+            </div>
+
+            <!-- Interactive HTML5 Canvas Viewport -->
+            <div class="relative rounded-2xl overflow-hidden bg-slate-950 border border-slate-200 aspect-[4/3] max-h-[460px] mx-auto flex items-center justify-center shadow-inner">
+              <canvas id="compositeCanvas" class="max-w-full max-h-full object-contain block"></canvas>
+              <div id="canvasOverlayTag" class="absolute top-3 left-3 px-2.5 py-1 rounded-lg bg-slate-900/85 backdrop-blur-xs text-white font-mono text-[11px] border border-white/10">
+                512 × 512
+              </div>
+            </div>
+
+            <!-- Interactive Opacity & Tint Controls (Enabled when compositing a mask or blending) -->
+            <div id="compositorControlsCard" class="p-4 rounded-xl bg-slate-50 border border-slate-200 grid grid-cols-1 sm:grid-cols-12 gap-4 items-center">
+              <div class="sm:col-span-7 space-y-1.5">
+                <div class="flex items-center justify-between text-xs">
+                  <span class="font-semibold text-slate-700">Segmentation Overlay Opacity</span>
+                  <span id="opacityPercentLabel" class="font-mono font-semibold text-tealmed-700">65%</span>
+                </div>
+                <input id="overlayOpacitySlider"
+                       type="range"
+                       min="0"
+                       max="100"
+                       value="65"
+                       class="clinical-range w-full" />
+              </div>
+
+              <div class="sm:col-span-5 flex flex-col sm:items-end gap-1.5">
+                <span class="text-xs font-semibold text-slate-700">Mask Highlight Tint</span>
+                <div class="flex items-center gap-1.5" id="tintPalette">
+                  <button type="button" data-tint="none" title="Original Mask Colors" class="tint-btn px-2 py-1 rounded-lg text-[11px] font-mono font-semibold border border-tealmed-600 bg-tealmed-50 text-tealmed-800">
+                    Raw
+                  </button>
+                  <button type="button" data-tint="#14B8A6" title="Medical Teal" class="tint-btn w-6 h-6 rounded-lg bg-teal-500 border-2 border-white shadow-xs"></button>
+                  <button type="button" data-tint="#F43F5E" title="Diagnostic Rose" class="tint-btn w-6 h-6 rounded-lg bg-rose-500 border-2 border-white shadow-xs"></button>
+                  <button type="button" data-tint="#F59E0B" title="Amber Highlight" class="tint-btn w-6 h-6 rounded-lg bg-amber-500 border-2 border-white shadow-xs"></button>
+                  <button type="button" data-tint="#6366F1" title="Indigo Highlight" class="tint-btn w-6 h-6 rounded-lg bg-indigo-500 border-2 border-white shadow-xs"></button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- =============================================================== -->
+          <!-- TAB 2: Side-by-Side Comparison                                  -->
+          <!-- =============================================================== -->
+          <div id="tabPanel-compare" class="viewer-panel hidden p-5">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <!-- Left Pane: Original Ultrasound -->
+              <div class="space-y-2">
+                <div class="flex items-center justify-between">
+                  <div>
+                    <span class="text-xs font-bold text-slate-800 block">Original Ultrasound</span>
+                    <span id="compareLeftKey" class="font-mono text-[11px] text-slate-500">input_ultrasound</span>
+                  </div>
+                  <button id="downloadLeftCompareBtn"
+                          type="button"
+                          class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 transition-colors">
+                    <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                    <span>PNG</span>
+                  </button>
+                </div>
+                <div class="rounded-xl overflow-hidden bg-slate-950 border border-slate-200 aspect-square flex items-center justify-center">
+                  <img id="compareLeftImg" src="" alt="Original Ultrasound" class="w-full h-full object-contain" />
+                </div>
+              </div>
+
+              <!-- Right Pane: Segmented Overlay / Mask -->
+              <div class="space-y-2">
+                <div class="flex items-center justify-between">
+                  <div>
+                    <span class="text-xs font-bold text-slate-800 block">Segmented Tumor Region</span>
+                    <span id="compareRightKey" class="font-mono text-[11px] text-slate-500">overlay / mask</span>
+                  </div>
+                  <button id="downloadRightCompareBtn"
+                          type="button"
+                          class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium text-tealmed-700 bg-tealmed-50 hover:bg-tealmed-100 border border-tealmed-200 transition-colors">
+                    <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                    <span>PNG</span>
+                  </button>
+                </div>
+                <div class="rounded-xl overflow-hidden bg-slate-950 border border-slate-200 aspect-square flex items-center justify-center">
+                  <img id="compareRightImg" src="" alt="Segmented Overlay or Mask" class="w-full h-full object-contain" />
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- =============================================================== -->
+          <!-- TAB 3: Raw Masks & Layers Grid                                  -->
+          <!-- =============================================================== -->
+          <div id="tabPanel-masks" class="viewer-panel hidden p-5">
+            <div id="rawMasksGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-4"></div>
+          </div>
+
+          <!-- =============================================================== -->
+          <!-- TAB 4: Live JSON Schema & Raw Payload                           -->
+          <!-- =============================================================== -->
+          <div id="tabPanel-json" class="viewer-panel hidden p-5 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-900 text-slate-200 px-4 py-2.5 rounded-xl">
+              <div class="flex items-center gap-2">
+                <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+                <span class="font-mono text-xs">HTTP 200 OK • application/json</span>
+              </div>
+
+              <div class="flex items-center gap-2">
+                <button id="toggleFullJsonBtn"
+                        type="button"
+                        class="px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition-colors">
+                  Show Full Base64 Strings
+                </button>
+                <button id="copyJsonPayloadBtn"
+                        type="button"
+                        class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold bg-tealmed-700 hover:bg-tealmed-600 text-white transition-colors">
+                  <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                  <span>Copy JSON</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Syntax Highlighted JSON Viewer -->
+            <div class="rounded-xl bg-slate-950 border border-slate-800 p-4 overflow-x-auto json-scroll max-h-[480px]">
+              <pre id="jsonViewerPre" class="font-mono text-xs leading-relaxed text-slate-200"></pre>
+            </div>
+          </div>
+
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- Clinical Footer -->
+  <footer class="bg-white border-t border-slate-200 py-4 mt-8">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
+      <p>Ovarian Tumor Classification &amp; Segmentation Testing Suite • <code class="font-mono text-slate-700">POST /predict</code></p>
+      <p class="text-slate-400">Research &amp; diagnostic validation workbench. Not intended for standalone clinical diagnosis.</p>
+    </div>
+  </footer>
+
+  <!-- ======================================================================= -->
+  <!-- APPLICATION JAVASCRIPT                                                  -->
+  <!-- ======================================================================= -->
+  <script>
+    (function () {
+      'use strict';
+
+      // Initialize Lucide Icons
+      if (window.lucide) {
+        window.lucide.createIcons();
+      }
+
+      // =======================================================================
+      // Configuration & Heuristic Key Dictionaries
+      // =======================================================================
+      const API_URL = 'https://suleman87-ovarian-fastapi-backend.hf.space/predict';
+
+      const DIAGNOSIS_KEYS = [
+        'diagnosis', 'prediction', 'predicted_class', 'class', 'class_name',
+        'label', 'tumor_type', 'result', 'category', 'malignancy', 'status'
+      ];
+
+      const CONFIDENCE_KEYS = [
+        'confidence', 'score', 'probability', 'prob', 'accuracy', 'certainty', 'max_prob'
+      ];
+
+      const PROB_MAP_KEYS = [
+        'probabilities', 'class_probabilities', 'probs', 'scores', 'predictions', 'all_probabilities'
+      ];
+
+      const ORIGINAL_IMG_KEYS = [
+        'original_b64', 'original_image', 'input_image', 'original', 'image_b64', 'ultrasound_b64'
+      ];
+
+      const OVERLAY_IMG_KEYS = [
+        'overlay_base64', 'overlay_b64', 'overlay', 'segmentation_overlay', 'blended', 'blended_image', 'result_image'
+      ];
+
+      // =======================================================================
+      // Application State
+      // =======================================================================
+      const state = {
+        file: null,
+        localDataUrl: null,
+        localWidth: 0,
+        localHeight: 0,
+        isLoading: false,
+        startTime: 0,
+        timerHandle: null,
+        latencySec: 0,
+        rawResponse: null,
+        parsed: null, // Structured normalized model output
+        activeTab: 'overlay',
+        showFullBase64InJson: false,
+        compositor: {
+          selectedLayerIndex: 0,
+          opacity: 0.65,
+          tint: 'none', // 'none' or hex color
+          baseImageObj: null,
+          layerImageObj: null
+        }
+      };
+
+      // =======================================================================
+      // DOM Elements
+      // =======================================================================
+      const dom = {
+        fileInput: document.getElementById('fileInput'),
+        dropZone: document.getElementById('dropZone'),
+        previewWrapper: document.getElementById('previewWrapper'),
+        localPreviewImg: document.getElementById('localPreviewImg'),
+        metaFileName: document.getElementById('metaFileName'),
+        metaResolution: document.getElementById('metaResolution'),
+        metaFileSize: document.getElementById('metaFileSize'),
+        resetBtn: document.getElementById('resetBtn'),
+        analyzeBtn: document.getElementById('analyzeBtn'),
+        analyzeBtnText: document.getElementById('analyzeBtnText'),
+        inferenceOverlay: document.getElementById('inferenceOverlay'),
+        overlayStopwatch: document.getElementById('overlayStopwatch'),
+
+        // Telemetry & Errors
+        serverHealthDot: document.getElementById('serverHealthDot'),
+        telemetryBadgeIcon: document.getElementById('telemetryBadgeIcon'),
+        telemetryHeading: document.getElementById('telemetryHeading'),
+        telemetrySubtext: document.getElementById('telemetrySubtext'),
+        stopwatchPill: document.getElementById('stopwatchPill'),
+        telemetryProgressContainer: document.getElementById('telemetryProgressContainer'),
+        telemetryProgressBar: document.getElementById('telemetryProgressBar'),
+        telemetryStageNote: document.getElementById('telemetryStageNote'),
+        errorBanner: document.getElementById('errorBanner'),
+        errorStatusBadge: document.getElementById('errorStatusBadge'),
+        errorDetailText: document.getElementById('errorDetailText'),
+        retryBtn: document.getElementById('retryBtn'),
+
+        // Left Column Diagnostic Verdict
+        diagnosticSummaryCard: document.getElementById('diagnosticSummaryCard'),
+        latencyBadge: document.getElementById('latencyBadge'),
+        diagnosisPill: document.getElementById('diagnosisPill'),
+        diagnosisDot: document.getElementById('diagnosisDot'),
+        diagnosisLabelText: document.getElementById('diagnosisLabelText'),
+        confidenceHeadline: document.getElementById('confidenceHeadline'),
+        confidenceSubLabel: document.getElementById('confidenceSubLabel'),
+        confidenceProgressBar: document.getElementById('confidenceProgressBar'),
+        probabilitiesSection: document.getElementById('probabilitiesSection'),
+        probabilitiesList: document.getElementById('probabilitiesList'),
+        metadataMetricsSection: document.getElementById('metadataMetricsSection'),
+        metadataMetricsGrid: document.getElementById('metadataMetricsGrid'),
+
+        // Right Column Views
+        emptyRightState: document.getElementById('emptyRightState'),
+        activeRightWorkspace: document.getElementById('activeRightWorkspace'),
+        detectedAssetsSummary: document.getElementById('detectedAssetsSummary'),
+        copyCurlBtn: document.getElementById('copyCurlBtn'),
+        exportPrimaryPngBtn: document.getElementById('exportPrimaryPngBtn'),
+        maskCountPill: document.getElementById('maskCountPill'),
+
+        // Tab 1: Canvas Compositor
+        overlayModeBadge: document.getElementById('overlayModeBadge'),
+        overlaySourceNote: document.getElementById('overlaySourceNote'),
+        maskSelectorWrap: document.getElementById('maskSelectorWrap'),
+        activeMaskSelect: document.getElementById('activeMaskSelect'),
+        compositeCanvas: document.getElementById('compositeCanvas'),
+        canvasOverlayTag: document.getElementById('canvasOverlayTag'),
+        overlayOpacitySlider: document.getElementById('overlayOpacitySlider'),
+        opacityPercentLabel: document.getElementById('opacityPercentLabel'),
+
+        // Tab 2: Comparison
+        compareLeftKey: document.getElementById('compareLeftKey'),
+        compareRightKey: document.getElementById('compareRightKey'),
+        compareLeftImg: document.getElementById('compareLeftImg'),
+        compareRightImg: document.getElementById('compareRightImg'),
+        downloadLeftCompareBtn: document.getElementById('downloadLeftCompareBtn'),
+        downloadRightCompareBtn: document.getElementById('downloadRightCompareBtn'),
+
+        // Tab 3: Raw Masks Grid
+        rawMasksGrid: document.getElementById('rawMasksGrid'),
+
+        // Tab 4: JSON Viewer
+        toggleFullJsonBtn: document.getElementById('toggleFullJsonBtn'),
+        copyJsonPayloadBtn: document.getElementById('copyJsonPayloadBtn'),
+        jsonViewerPre: document.getElementById('jsonViewerPre'),
+        toastContainer: document.getElementById('toastContainer')
+      };
+
+      // =======================================================================
+      // Utility Functions
+      // =======================================================================
+      function formatBytes(bytes) {
+        if (!bytes) return '0 B';
+        const units = ['B', 'KB', 'MB', 'GB'];
+        const i = Math.floor(Math.log(bytes) / Math.log(1024));
+        return `${(bytes / Math.pow(1024, i)).toFixed(1)} ${units[i]}`;
+      }
+
+      function showToast(message, variant = 'info') {
+        const el = document.createElement('div');
+        const styleMap = {
+          info: 'bg-slate-900 text-white border-slate-700',
+          success: 'bg-tealmed-900 text-white border-tealmed-700',
+          error: 'bg-rose-900 text-white border-rose-700'
+        };
+        el.className = `pointer-events-auto px-4 py-2.5 rounded-xl border text-xs font-medium shadow-lg transition-all duration-300 transform translate-y-2 opacity-0 ${styleMap[variant] || styleMap.info}`;
+        el.textContent = message;
+        dom.toastContainer.appendChild(el);
+        requestAnimationFrame(() => el.classList.remove('translate-y-2', 'opacity-0'));
+        setTimeout(() => {
+          el.classList.add('opacity-0', 'translate-y-2');
+          setTimeout(() => el.remove(), 300);
+        }, 3200);
+      }
+
+      function copyToClipboard(text, successMsg) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand('copy');
+          showToast(successMsg, 'success');
+        } catch (err) {
+          showToast('Clipboard copy failed.', 'error');
+        }
+        document.body.removeChild(ta);
+      }
+
+      function downloadDataUrl(dataUrl, filename) {
+        if (!dataUrl) {
+          showToast('No image available to export.', 'error');
+          return;
+        }
+        const a = document.createElement('a');
+        a.href = dataUrl;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        showToast(`Exported ${filename}`, 'success');
+      }
+
+      function normalizeBase64Image(val) {
+        if (typeof val !== 'string') return null;
+        const trimmed = val.trim();
+        if (trimmed.length < 64) return null;
+        if (trimmed.startsWith('data:image/')) return trimmed;
+        // Heuristic check for valid base64 image payload (PNG starts with iVBOR, JPEG with /9j/, WEBP with UklGR)
+        const base64Regex = /^[A-Za-z0-9+/=\r\n]+$/;
+        if (base64Regex.test(trimmed)) {
+          let mime = 'image/png';
+          if (trimmed.startsWith('/9j/')) mime = 'image/jpeg';
+          else if (trimmed.startsWith('UklGR')) mime = 'image/webp';
+          return `data:${mime};base64,${trimmed}`;
+        }
+        return null;
+      }
+
+      function loadHtmlImage(src) {
+        return new Promise((resolve, reject) => {
+          const img = new Image();
+          img.onload = () => resolve(img);
+          img.onerror = (e) => reject(e);
+          img.src = src;
+        });
+      }
+
+      // =======================================================================
+      // File Selection & Drag-and-Drop
+      // =======================================================================
+      function handleFileSelected(file) {
+        if (!file) return;
+        const allowed = ['image/png', 'image/jpeg', 'image/jpg', 'image/webp', 'image/bmp'];
+        if (!allowed.includes(file.type)) {
+          showToast('Unsupported image type. Use PNG, JPG, JPEG, WEBP, or BMP.', 'error');
+          return;
+        }
+
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          const dataUrl = ev.target.result;
+          const probe = new Image();
+          probe.onload = () => {
+            state.file = file;
+            state.localDataUrl = dataUrl;
+            state.localWidth = probe.naturalWidth;
+            state.localHeight = probe.naturalHeight;
+
+            dom.localPreviewImg.src = dataUrl;
+            dom.metaFileName.textContent = file.name;
+            dom.metaResolution.textContent = `${probe.naturalWidth} × ${probe.naturalHeight}`;
+            dom.metaFileSize.textContent = formatBytes(file.size);
+
+            dom.dropZone.classList.add('hidden');
+            dom.previewWrapper.classList.remove('hidden');
+            dom.resetBtn.classList.remove('hidden');
+            dom.analyzeBtn.disabled = false;
+            dom.errorBanner.classList.add('hidden');
+          };
+          probe.src = dataUrl;
+        };
+        reader.readAsDataURL(file);
+      }
+
+      function resetWorkbench() {
+        if (state.isLoading) return;
+        state.file = null;
+        state.localDataUrl = null;
+        state.rawResponse = null;
+        state.parsed = null;
+
+        dom.fileInput.value = '';
+        dom.localPreviewImg.src = '';
+        dom.previewWrapper.classList.add('hidden');
+        dom.resetBtn.classList.add('hidden');
+        dom.dropZone.classList.remove('hidden');
+        dom.analyzeBtn.disabled = true;
+        dom.errorBanner.classList.add('hidden');
+        dom.diagnosticSummaryCard.classList.add('hidden');
+        dom.activeRightWorkspace.classList.add('hidden');
+        dom.emptyRightState.classList.remove('hidden');
+      }
+
+      dom.dropZone.addEventListener('click', () => dom.fileInput.click());
+      dom.dropZone.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          dom.fileInput.click();
+        }
+      });
+
+      dom.fileInput.addEventListener('change', (e) => {
+        if (e.target.files?.[0]) handleFileSelected(e.target.files[0]);
+      });
+
+      ['dragenter', 'dragover'].forEach((evt) => {
+        dom.dropZone.addEventListener(evt, (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          dom.dropZone.classList.add('border-tealmed-600', 'bg-tealmed-50/40');
+        });
+      });
+
+      ['dragleave', 'drop'].forEach((evt) => {
+        dom.dropZone.addEventListener(evt, (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          dom.dropZone.classList.remove('border-tealmed-600', 'bg-tealmed-50/40');
+        });
+      });
+
+      dom.dropZone.addEventListener('drop', (e) => {
+        const f = e.dataTransfer?.files?.[0];
+        if (f) handleFileSelected(f);
+      });
+
+      dom.resetBtn.addEventListener('click', resetWorkbench);
+
+      // =======================================================================
+      // Cold-Start Stopwatch & Telemetry
+      // =======================================================================
+      function startStopwatch() {
+        state.isLoading = true;
+        state.startTime = performance.now();
+
+        dom.analyzeBtn.disabled = true;
+        dom.resetBtn.disabled = true;
+        dom.analyzeBtnText.textContent = 'Analyzing Ultrasound...';
+        dom.inferenceOverlay.classList.remove('hidden');
+        dom.errorBanner.classList.add('hidden');
+        dom.telemetryProgressContainer.classList.remove('hidden');
+
+        dom.telemetryBadgeIcon.className = 'w-8 h-8 rounded-xl bg-tealmed-50 border border-tealmed-200 text-tealmed-700 flex items-center justify-center shrink-0 mt-0.5';
+        dom.telemetryHeading.textContent = 'Executing POST /predict on Hugging Face...';
+
+        state.timerHandle = setInterval(() => {
+          const sec = (performance.now() - state.startTime) / 1000;
+          const label = `${sec.toFixed(1)}s`;
+          dom.stopwatchPill.textContent = label;
+          dom.overlayStopwatch.textContent = `Elapsed: ${label}`;
+
+          if (sec < 4.5) {
+            const pct = Math.min(35, (sec / 4.5) * 35);
+            dom.telemetryProgressBar.style.width = `${pct}%`;
+            dom.telemetryStageNote.textContent = 'Uploading ultrasound image & invoking model...';
+          } else if (sec < 50) {
+            const pct = Math.min(92, 35 + ((sec - 4.5) / 45.5) * 57);
+            dom.telemetryProgressBar.style.width = `${pct}%`;
+            dom.telemetryStageNote.textContent = 'Container waking up from sleep (cold-start takes ~30–50s)...';
+          } else {
+            dom.telemetryProgressBar.style.width = '96%';
+            dom.telemetryStageNote.textContent = 'Encoding segmentation masks & JSON response...';
+          }
+        }, 100);
+      }
+
+      function stopStopwatch(ok, sec) {
+        state.isLoading = false;
+        clearInterval(state.timerHandle);
+        state.timerHandle = null;
+        state.latencySec = sec;
+
+        dom.analyzeBtn.disabled = false;
+        dom.resetBtn.disabled = false;
+        dom.analyzeBtnText.textContent = 'Run Ultrasound Analysis';
+        dom.inferenceOverlay.classList.add('hidden');
+        dom.telemetryProgressContainer.classList.add('hidden');
+
+        if (ok) {
+          dom.serverHealthDot.className = 'w-2 h-2 rounded-full bg-emerald-500';
+          dom.telemetryBadgeIcon.className = 'w-8 h-8 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 flex items-center justify-center shrink-0 mt-0.5';
+          dom.telemetryHeading.textContent = 'Inference Container Warm & Active';
+          dom.telemetrySubtext.innerHTML = `Completed in <span class="font-mono font-semibold text-slate-900">${sec.toFixed(2)}s</span>. Subsequent scans will execute rapidly (2–4s).`;
+        } else {
+          dom.serverHealthDot.className = 'w-2 h-2 rounded-full bg-rose-500';
+          dom.telemetryBadgeIcon.className = 'w-8 h-8 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 flex items-center justify-center shrink-0 mt-0.5';
+          dom.telemetryHeading.textContent = 'Inference Connection Interrupted';
+        }
+      }
+
+      // =======================================================================
+      // Adaptive Schema Parser for Any Ovarian FastAPI Response Shape
+      // =======================================================================
+      function parseAdaptiveApiResponse(payload) {
+        const result = {
+          diagnosis: null,
+          confidencePct: null,
+          confidenceRaw: null,
+          probabilities: [], // Array of { label, pct }
+          originalImage: null, // { key, dataUrl }
+          overlayImage: null,  // { key, dataUrl }
+          masks: [],           // Array of { key, label, dataUrl }
+          allImages: [],       // All detected base64 images
+          scalars: []          // Extra numeric/text metadata
+        };
+
+        const consumedKeys = new Set();
+
+        // Flatten 1 level if wrapped inside { data: {...} } or { result: {...} }
+        let root = payload;
+        if (payload && typeof payload === 'object' && !Array.isArray(payload)) {
+          if (payload.data && typeof payload.data === 'object' && !Array.isArray(payload.data)) {
+            root = { ...payload, ...payload.data };
+          }
+        }
+
+        const entries = Object.entries(root || {});
+
+        // 1. Extract Diagnosis / Predicted Class
+        for (const key of DIAGNOSIS_KEYS) {
+          const found = entries.find(([k]) => k.toLowerCase() === key);
+          if (found && (typeof found[1] === 'string' || typeof found[1] === 'number')) {
+            result.diagnosis = String(found[1]);
+            consumedKeys.add(found[0]);
+            break;
+          }
+        }
+
+        // 2. Extract Confidence Score
+        for (const key of CONFIDENCE_KEYS) {
+          const found = entries.find(([k]) => k.toLowerCase() === key);
+          if (found && typeof found[1] === 'number' && !Number.isNaN(found[1])) {
+            result.confidenceRaw = found[1];
+            result.confidencePct = found[1] <= 1 ? found[1] * 100 : found[1];
+            consumedKeys.add(found[0]);
+            break;
+          }
+        }
+
+        // 3. Extract Probability Distribution Map or Array
+        for (const key of PROB_MAP_KEYS) {
+          const found = entries.find(([k]) => k.toLowerCase() === key);
+          if (found && found[1] && typeof found[1] === 'object') {
+            consumedKeys.add(found[0]);
+            if (Array.isArray(found[1])) {
+              found[1].forEach((item, idx) => {
+                if (typeof item === 'number') {
+                  result.probabilities.push({ label: `Class ${idx}`, pct: item <= 1 ? item * 100 : item });
+                } else if (item && typeof item === 'object') {
+                  const lbl = item.label || item.class || item.name || `Class ${idx}`;
+                  const val = Number(item.probability ?? item.prob ?? item.score ?? item.confidence ?? 0);
+                  result.probabilities.push({ label: String(lbl), pct: val <= 1 ? val * 100 : val });
+                }
+              });
+            } else {
+              Object.entries(found[1]).forEach(([clsName, val]) => {
+                const num = Number(val);
+                if (!Number.isNaN(num)) {
+                  result.probabilities.push({ label: clsName, pct: num <= 1 ? num * 100 : num });
+                }
+              });
+            }
+            break;
+          }
+        }
+
+        // Sort probabilities descending & infer diagnosis/confidence if missing
+        if (result.probabilities.length > 0) {
+          result.probabilities.sort((a, b) => b.pct - a.pct);
+          if (!result.diagnosis) result.diagnosis = result.probabilities[0].label;
+          if (result.confidencePct === null) {
+            result.confidencePct = result.probabilities[0].pct;
+            result.confidenceRaw = result.probabilities[0].pct / 100;
+          }
+        }
+
+        // 4. Scan All Keys for Base64 Images & Classify into Original, Overlay, or Masks
+        for (const [k, v] of entries) {
+          const dataUrl = normalizeBase64Image(v);
+          if (dataUrl) {
+            consumedKeys.add(k);
+            const lk = k.toLowerCase();
+            const imgObj = { key: k, label: humanizeKey(k), dataUrl };
+            result.allImages.push(imgObj);
+
+            if (ORIGINAL_IMG_KEYS.includes(lk) || lk.includes('orig') || lk.includes('input')) {
+              if (!result.originalImage) result.originalImage = imgObj;
+            } else if (OVERLAY_IMG_KEYS.includes(lk) || lk.includes('overlay') || lk.includes('blend')) {
+              if (!result.overlayImage) result.overlayImage = imgObj;
+            } else {
+              result.masks.push(imgObj);
+            }
+          }
+        }
+
+        // Fallback original image to user's uploaded image if API didn't echo original_b64
+        if (!result.originalImage && state.localDataUrl) {
+          result.originalImage = {
+            key: 'client_uploaded_scan',
+            label: 'Uploaded Ultrasound Scan',
+            dataUrl: state.localDataUrl
+          };
+        }
+
+        // 5. Collect Remaining Scalar Telemetry & Clinical Metrics
+        for (const [k, v] of entries) {
+          if (consumedKeys.has(k)) continue;
+          if (v === null || v === undefined || v === '') continue;
+          if (typeof v === 'string' && v.length > 120) continue; // skip long strings/empty base64
+          if (typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean') {
+            result.scalars.push({
+              key: k,
+              label: humanizeKey(k),
+              value: typeof v === 'number' ? (Number.isInteger(v) ? v : Number(v.toFixed(4))) : String(v)
+            });
+          }
+        }
+
+        return result;
+      }
+
+      function humanizeKey(key) {
+        return key
+          .replace(/_/g, ' ')
+          .replace(/([a-z])([A-Z])/g, '$1 $2')
+          .replace(/\b\w/g, (c) => c.toUpperCase());
+      }
+
+      function getDiagnosisVisualStyle(diagnosisText) {
+        const d = (diagnosisText || '').toLowerCase();
+        if (d.includes('malignant') || d.includes('cancer') || d.includes('carcinoma') || d.includes('high')) {
+          return {
+            pill: 'bg-rose-50 border-rose-200 text-rose-800',
+            dot: 'bg-rose-600',
+            bar: 'bg-rose-600'
+          };
+        }
+        if (d.includes('borderline') || d.includes('indeterminate') || d.includes('suspicious') || d.includes('moderate')) {
+          return {
+            pill: 'bg-amber-50 border-amber-200 text-amber-800',
+            dot: 'bg-amber-500',
+            bar: 'bg-amber-500'
+          };
+        }
+        if (d.includes('benign') || d.includes('normal') || d.includes('healthy') || d.includes('cyst')) {
+          return {
+            pill: 'bg-emerald-50 border-emerald-200 text-emerald-800',
+            dot: 'bg-emerald-500',
+            bar: 'bg-emerald-600'
+          };
+        }
+        return {
+          pill: 'bg-indigomed-50 border-indigomed-200 text-indigomed-800',
+          dot: 'bg-indigomed-600',
+          bar: 'bg-indigomed-600'
+        };
+      }
+
+      // =======================================================================
+      // Execute POST /predict API Request
+      // =======================================================================
+      async function runUltrasoundAnalysis() {
+        if (!state.file || state.isLoading) return;
+        startStopwatch();
+
+        try {
+          const formData = new FormData();
+          formData.append('file', state.file, state.file.name);
+
+          const response = await fetch(API_URL, {
+            method: 'POST',
+            body: formData
+          });
+
+          const elapsed = (performance.now() - state.startTime) / 1000;
+
+          if (!response.ok) {
+            let errDetail = `HTTP ${response.status} ${response.statusText}`;
+            try {
+              const errBody = await response.json();
+              if (errBody.detail) {
+                errDetail += ` — ${typeof errBody.detail === 'string' ? errBody.detail : JSON.stringify(errBody.detail)}`;
+              }
+            } catch (_) {}
+            const err = new Error(errDetail);
+            err.status = response.status;
+            throw err;
+          }
+
+          const json = await response.json();
+          stopStopwatch(true, elapsed);
+
+          state.rawResponse = json;
+          state.parsed = parseAdaptiveApiResponse(json);
+
+          await renderDiagnosticWorkspace();
+          showToast('Ultrasound analysis completed successfully.', 'success');
+
+        } catch (error) {
+          const elapsed = (performance.now() - state.startTime) / 1000;
+          stopStopwatch(false, elapsed);
+
+          dom.errorStatusBadge.textContent = error.status ? `HTTP ${error.status}` : 'NETWORK / CORS';
+          let msg = error.message || 'Unexpected error contacting FastAPI server.';
+          if (error.name === 'TypeError' && msg.includes('Failed to fetch')) {
+            msg = 'Network or CORS error reaching Hugging Face Space. If the Space is still booting from cold-start, wait 10–15 seconds and click Retry Request.';
+          }
+          dom.errorDetailText.textContent = msg;
+          dom.errorBanner.classList.remove('hidden');
+          showToast('Ultrasound analysis failed. Check diagnostics.', 'error');
+        }
+      }
+
+      dom.analyzeBtn.addEventListener('click', runUltrasoundAnalysis);
+      dom.retryBtn.addEventListener('click', runUltrasoundAnalysis);
+
+      // =======================================================================
+      // Render Parsed Classification, Probabilities, Canvas & Masks
+      // =======================================================================
+      async function renderDiagnosticWorkspace() {
+        const p = state.parsed;
+        if (!p) return;
+
+        // 1. Left Column: Diagnostic Summary Card
+        dom.diagnosticSummaryCard.classList.remove('hidden');
+        dom.latencyBadge.textContent = `Latency: ${state.latencySec.toFixed(2)}s`;
+
+        const diagText = p.diagnosis || 'Response Parsed (See JSON)';
+        const style = getDiagnosisVisualStyle(diagText);
+
+        dom.diagnosisPill.className = `inline-flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm font-bold border ${style.pill}`;
+        dom.diagnosisDot.className = `w-2.5 h-2.5 rounded-full ${style.dot}`;
+        dom.diagnosisLabelText.textContent = diagText;
+
+        if (p.confidencePct !== null) {
+          const clamped = Math.max(0, Math.min(100, p.confidencePct));
+          dom.confidenceHeadline.textContent = `${clamped.toFixed(1)}%`;
+          dom.confidenceSubLabel.textContent = p.confidenceRaw !== null ? `Raw: ${Number(p.confidenceRaw).toFixed(4)}` : '';
+          dom.confidenceProgressBar.className = `h-full rounded-full transition-all duration-500 ${style.bar}`;
+          dom.confidenceProgressBar.style.width = `${clamped}%`;
+        } else {
+          dom.confidenceHeadline.textContent = 'N/A';
+          dom.confidenceSubLabel.textContent = 'No scalar confidence field';
+          dom.confidenceProgressBar.style.width = '0%';
+        }
+
+        // Ranked Probabilities List
+        if (p.probabilities.length > 0) {
+          dom.probabilitiesSection.classList.remove('hidden');
+          dom.probabilitiesList.innerHTML = p.probabilities.map((item) => {
+            const pct = Math.max(0, Math.min(100, item.pct));
+            const itemStyle = getDiagnosisVisualStyle(item.label);
+            return `
+              <div class="space-y-1">
+                <div class="flex justify-between text-xs">
+                  <span class="font-medium text-slate-700">${escapeHtml(item.label)}</span>
+                  <span class="font-mono font-semibold text-slate-800">${pct.toFixed(1)}%</span>
+                </div>
+                <div class="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                  <div class="h-full rounded-full ${itemStyle.bar}" style="width: ${pct}%"></div>
+                </div>
+              </div>
+            `;
+          }).join('');
+        } else {
+          dom.probabilitiesSection.classList.add('hidden');
+        }
+
+        // Scalar Telemetry & Morphometrics Grid
+        if (p.scalars.length > 0) {
+          dom.metadataMetricsSection.classList.remove('hidden');
+          dom.metadataMetricsGrid.innerHTML = p.scalars.map((m) => `
+            <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200/80">
+              <span class="text-[10px] uppercase tracking-wider text-slate-400 block truncate">${escapeHtml(m.label)}</span>
+              <span class="font-mono text-xs font-semibold text-slate-800 block truncate mt-0.5">${escapeHtml(String(m.value))}</span>
+            </div>
+          `).join('');
+        } else {
+          dom.metadataMetricsSection.classList.add('hidden');
+        }
+
+        // 2. Right Column: Reveal Workspace
+        dom.emptyRightState.classList.add('hidden');
+        dom.activeRightWorkspace.classList.remove('hidden');
+
+        const totalVisuals = p.allImages.length;
+        dom.detectedAssetsSummary.textContent = totalVisuals > 0
+          ? `Detected ${totalVisuals} base64 visual output${totalVisuals > 1 ? 's' : ''} in response`
+          : 'No base64 image outputs returned — displaying uploaded scan & JSON schema';
+
+        // Build selectable layers for Canvas Compositor (prioritize overlayImage, then masks)
+        const compositeLayers = [];
+        if (p.overlayImage) compositeLayers.push({ ...p.overlayImage, isPreblended: true });
+        p.masks.forEach((m) => compositeLayers.push({ ...m, isPreblended: false }));
+
+        dom.maskCountPill.textContent = String(p.allImages.length);
+
+        if (compositeLayers.length > 1) {
+          dom.maskSelectorWrap.classList.remove('hidden');
+          dom.activeMaskSelect.innerHTML = compositeLayers
+            .map((l, idx) => `<option value="${idx}">${escapeHtml(l.label)} (${escapeHtml(l.key)})</option>`)
+            .join('');
+        } else {
+          dom.maskSelectorWrap.classList.add('hidden');
+        }
+
+        state.compositor.selectedLayerIndex = 0;
+        state.compositor.layers = compositeLayers;
+
+        await setupAndDrawCanvas();
+        setupSideBySideComparison();
+        renderRawMasksGrid();
+        renderJsonInspector();
+      }
+
+      // =======================================================================
+      // Tab 1: HTML5 Canvas Compositor (Blends Mask over Original Ultrasound)
+      // =======================================================================
+      async function setupAndDrawCanvas() {
+        const p = state.parsed;
+        if (!p || !p.originalImage) return;
+
+        try {
+          state.compositor.baseImageObj = await loadHtmlImage(p.originalImage.dataUrl);
+        } catch (_) {
+          return;
+        }
+
+        const layers = state.compositor.layers || [];
+        const activeLayer = layers[state.compositor.selectedLayerIndex] || null;
+
+        if (activeLayer) {
+          try {
+            state.compositor.layerImageObj = await loadHtmlImage(activeLayer.dataUrl);
+            dom.overlayModeBadge.textContent = activeLayer.isPreblended ? 'OVERLAY + BLEND' : 'MASK COMPOSITOR';
+            dom.overlaySourceNote.textContent = `Active layer: ${activeLayer.key}`;
+          } catch (_) {
+            state.compositor.layerImageObj = null;
+          }
+        } else {
+          state.compositor.layerImageObj = null;
+          dom.overlayModeBadge.textContent = 'INPUT ONLY';
+          dom.overlaySourceNote.textContent = 'API did not return a segmentation mask for this scan';
+        }
+
+        redrawCompositeCanvas();
+      }
+
+      function redrawCompositeCanvas() {
+        const baseImg = state.compositor.baseImageObj;
+        if (!baseImg) return;
+
+        const canvas = dom.compositeCanvas;
+        const ctx = canvas.getContext('2d');
+        const w = baseImg.naturalWidth || 512;
+        const h = baseImg.naturalHeight || 512;
+
+        canvas.width = w;
+        canvas.height = h;
+        dom.canvasOverlayTag.textContent = `${w} × ${h} px`;
+
+        ctx.clearRect(0, 0, w, h);
+        ctx.globalAlpha = 1.0;
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.drawImage(baseImg, 0, 0, w, h);
+
+        const layerImg = state.compositor.layerImageObj;
+        const layers = state.compositor.layers || [];
+        const activeLayer = layers[state.compositor.selectedLayerIndex];
+
+        if (layerImg && activeLayer) {
+          const opacity = state.compositor.opacity;
+          const tint = state.compositor.tint;
+
+          if (tint === 'none') {
+            ctx.save();
+            ctx.globalAlpha = opacity;
+            // Use screen blending for binary/black-background masks so ultrasound shows underneath
+            if (!activeLayer.isPreblended) {
+              ctx.globalCompositeOperation = 'screen';
+            }
+            ctx.drawImage(layerImg, 0, 0, w, h);
+            ctx.restore();
+          } else {
+            // Offscreen tinting: converts bright mask pixels into chosen diagnostic highlight color
+            const off = document.createElement('canvas');
+            off.width = w;
+            off.height = h;
+            const octx = off.getContext('2d');
+            octx.drawImage(layerImg, 0, 0, w, h);
+
+            const imgData = octx.getImageData(0, 0, w, h);
+            const d = imgData.data;
+            const rgb = hexToRgb(tint);
+
+            for (let i = 0; i < d.length; i += 4) {
+              const lum = (d[i] + d[i + 1] + d[i + 2]) / 3;
+              const alphaFactor = (lum / 255) * (d[i + 3] / 255);
+              if (alphaFactor > 0.08) {
+                d[i] = rgb.r;
+                d[i + 1] = rgb.g;
+                d[i + 2] = rgb.b;
+                d[i + 3] = Math.round(alphaFactor * 255);
+              } else {
+                d[i + 3] = 0;
+              }
+            }
+            octx.putImageData(imgData, 0, 0);
+
+            ctx.save();
+            ctx.globalAlpha = opacity;
+            ctx.drawImage(off, 0, 0, w, h);
+            ctx.restore();
+          }
+        }
+      }
+
+      function hexToRgb(hex) {
+        const clean = hex.replace('#', '');
+        const num = parseInt(clean, 16);
+        return { r: (num >> 16) & 255, g: (num >> 8) & 255, b: num & 255 };
+      }
+
+      dom.activeMaskSelect.addEventListener('change', async (e) => {
+        state.compositor.selectedLayerIndex = Number(e.target.value);
+        await setupAndDrawCanvas();
+      });
+
+      dom.overlayOpacitySlider.addEventListener('input', (e) => {
+        const val = Number(e.target.value);
+        state.compositor.opacity = val / 100;
+        dom.opacityPercentLabel.textContent = `${val}%`;
+        redrawCompositeCanvas();
+      });
+
+      document.querySelectorAll('.tint-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.compositor.tint = btn.dataset.tint;
+          document.querySelectorAll('.tint-btn').forEach((b) => {
+            b.classList.remove('ring-2', 'ring-tealmed-600', 'ring-offset-1');
+          });
+          btn.classList.add('ring-2', 'ring-tealmed-600', 'ring-offset-1');
+          redrawCompositeCanvas();
+        });
+      });
+
+      dom.exportPrimaryPngBtn.addEventListener('click', () => {
+        if (!state.parsed) return;
+        const baseName = state.file ? state.file.name.replace(/\.[^/.]+$/, '') : 'ovarian_scan';
+        const dataUrl = dom.compositeCanvas.toDataURL('image/png');
+        downloadDataUrl(dataUrl, `${baseName}_segmented_composite.png`);
+      });
+
+      // =======================================================================
+      // Tab 2: Side-by-Side Comparison
+      // =======================================================================
+      function setupSideBySideComparison() {
+        const p = state.parsed;
+        if (!p) return;
+
+        const leftImg = p.originalImage;
+        const rightImg = p.overlayImage || p.masks[0] || p.originalImage;
+
+        if (leftImg) {
+          dom.compareLeftImg.src = leftImg.dataUrl;
+          dom.compareLeftKey.textContent = leftImg.key;
+        }
+        if (rightImg) {
+          dom.compareRightImg.src = rightImg.dataUrl;
+          dom.compareRightKey.textContent = rightImg.key;
+        }
+      }
+
+      dom.downloadLeftCompareBtn.addEventListener('click', () => {
+        const baseName = state.file ? state.file.name.replace(/\.[^/.]+$/, '') : 'ovarian_scan';
+        downloadDataUrl(dom.compareLeftImg.src, `${baseName}_original.png`);
+      });
+
+      dom.downloadRightCompareBtn.addEventListener('click', () => {
+        const baseName = state.file ? state.file.name.replace(/\.[^/.]+$/, '') : 'ovarian_scan';
+        downloadDataUrl(dom.compareRightImg.src, `${baseName}_segmented.png`);
+      });
+
+      // =======================================================================
+      // Tab 3: Raw Masks & Layers Grid
+      // =======================================================================
+      function renderRawMasksGrid() {
+        const p = state.parsed;
+        if (!p) return;
+
+        if (p.allImages.length === 0) {
+          dom.rawMasksGrid.innerHTML = `
+            <div class="col-span-full p-8 text-center rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-500">
+              No base64 image or mask fields were returned in the JSON payload.
+            </div>
+          `;
+          return;
+        }
+
+        dom.rawMasksGrid.innerHTML = p.allImages.map((imgObj, idx) => `
+          <div class="rounded-xl border border-slate-200 overflow-hidden bg-slate-50 flex flex-col">
+            <div class="px-3.5 py-2.5 bg-white border-b border-slate-200 flex items-center justify-between gap-2">
+              <div class="min-w-0">
+                <span class="text-xs font-bold text-slate-800 block truncate">${escapeHtml(imgObj.label)}</span>
+                <span class="font-mono text-[11px] text-slate-400 block truncate">${escapeHtml(imgObj.key)}</span>
+              </div>
+              <button type="button"
+                      data-raw-idx="${idx}"
+                      class="raw-mask-dl-btn shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold text-tealmed-700 bg-tealmed-50 hover:bg-tealmed-100 border border-tealmed-200 transition-colors">
+                <span>Export PNG</span>
+              </button>
+            </div>
+            <div class="aspect-square mask-checkerboard flex items-center justify-center p-2">
+              <img src="${imgObj.dataUrl}" alt="${escapeHtml(imgObj.label)}" class="w-full h-full object-contain" />
+            </div>
+          </div>
+        `).join('');
+
+        document.querySelectorAll('.raw-mask-dl-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const idx = Number(btn.dataset.rawIdx);
+            const target = p.allImages[idx];
+            if (target) {
+              const baseName = state.file ? state.file.name.replace(/\.[^/.]+$/, '') : 'ovarian_scan';
+              downloadDataUrl(target.dataUrl, `${baseName}_${target.key}.png`);
+            }
+          });
+        });
+      }
+
+      // =======================================================================
+      // Tab 4: Syntax-Highlighted Live JSON Schema & cURL Generator
+      // =======================================================================
+      function buildDisplayJsonObject(obj, showFullB64) {
+        if (obj === null || typeof obj !== 'object') {
+          if (typeof obj === 'string' && !showFullB64 && obj.length > 100) {
+            return `${obj.slice(0, 44)}...[truncated ${obj.length} chars]`;
+          }
+          return obj;
+        }
+        if (Array.isArray(obj)) {
+          return obj.map((item) => buildDisplayJsonObject(item, showFullB64));
+        }
+        const out = {};
+        for (const [k, v] of Object.entries(obj)) {
+          out[k] = buildDisplayJsonObject(v, showFullB64);
+        }
+        return out;
+      }
+
+      function syntaxHighlightJson(jsonStr) {
+        const escaped = jsonStr
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;');
+
+        return escaped.replace(
+          /("(\\u[a-zA-Z0-9]{4}|\\[^u]|[^\\"])*"(\s*:)?|\b(true|false|null)\b|-?\d+(?:\.\d*)?(?:[eE][+\-]?\d+)?)/g,
+          (match) => {
+            let cls = 'text-amber-300'; // number
+            if (/^"/.test(match)) {
+              if (/:$/.test(match)) {
+                cls = 'text-teal-300 font-semibold'; // key
+              } else {
+                cls = 'text-emerald-300'; // string
+              }
+            } else if (/true|false/.test(match)) {
+              cls = 'text-indigo-300 font-semibold';
+            } else if (/null/.test(match)) {
+              cls = 'text-rose-400';
+            }
+            return `<span class="${cls}">${match}</span>`;
+          }
+        );
+      }
+
+      function renderJsonInspector() {
+        if (!state.rawResponse) return;
+        const prepared = buildDisplayJsonObject(state.rawResponse, state.showFullBase64InJson);
+        const pretty = JSON.stringify(prepared, null, 2);
+        dom.jsonViewerPre.innerHTML = syntaxHighlightJson(pretty);
+      }
+
+      dom.toggleFullJsonBtn.addEventListener('click', () => {
+        state.showFullBase64InJson = !state.showFullBase64InJson;
+        dom.toggleFullJsonBtn.textContent = state.showFullBase64InJson
+          ? 'Truncate Base64 Strings'
+          : 'Show Full Base64 Strings';
+        renderJsonInspector();
+      });
+
+      dom.copyJsonPayloadBtn.addEventListener('click', () => {
+        if (!state.rawResponse) return;
+        const prepared = buildDisplayJsonObject(state.rawResponse, state.showFullBase64InJson);
+        copyToClipboard(JSON.stringify(prepared, null, 2), 'JSON payload copied to clipboard.');
+      });
+
+      dom.copyCurlBtn.addEventListener('click', () => {
+        const fname = state.file ? state.file.name : 'ovarian_ultrasound.png';
+        const curlCmd = `curl -X POST "${API_URL}" \\\n  -H "accept: application/json" \\\n  -H "Content-Type: multipart/form-data" \\\n  -F "file=@${fname}"`;
+        copyToClipboard(curlCmd, 'cURL command copied to clipboard.');
+      });
+
+      // =======================================================================
+      // Tab Navigation Switching
+      // =======================================================================
+      document.querySelectorAll('.viewer-tab').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const tab = btn.dataset.tab;
+          state.activeTab = tab;
+
+          document.querySelectorAll('.viewer-tab').forEach((b) => {
+            b.className = 'viewer-tab px-3.5 py-2.5 text-xs font-medium rounded-t-xl border-b-2 border-transparent text-slate-600 hover:text-slate-900 whitespace-nowrap transition-colors';
+          });
+          btn.className = 'viewer-tab px-3.5 py-2.5 text-xs font-semibold rounded-t-xl border-b-2 border-tealmed-700 text-tealmed-800 bg-white whitespace-nowrap transition-colors';
+
+          document.querySelectorAll('.viewer-panel').forEach((panel) => panel.classList.add('hidden'));
+          const activePanel = document.getElementById(`tabPanel-${tab}`);
+          if (activePanel) activePanel.classList.remove('hidden');
+        });
+      });
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+    })();
+  </script>
+</body>
+</html>

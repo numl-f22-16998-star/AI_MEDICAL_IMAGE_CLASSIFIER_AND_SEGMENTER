@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HMS Patient Diagnostic Report</title>
+  <link rel="stylesheet" href="/ai/hms_theme.css" />
+</head>
+<body class="bg-slate-50 text-slate-900 font-sans antialiased min-h-screen flex flex-col">
+  <main class="max-w-4xl w-full mx-auto px-4 sm:px-6 py-8 space-y-5">
+    <!-- Top Actions (Hidden when printing) -->
+    <div class="no-print flex items-center justify-between gap-3">
+      <a href="/" class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50">
+        &larr; Portal Home
+      </a>
+      <button type="button" onclick="window.print()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-cobalt-700 hover:bg-cobalt-800 text-white shadow-xs">
+        Print / Save PDF Report
+      </button>
+    </div>
+
+    <div id="reportCard" class="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs space-y-6">
+      <!-- Report Header -->
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200 pb-4">
+        <div>
+          <span id="reportIdTag" class="text-[11px] font-mono font-semibold text-tealmed-700 uppercase">HMS DIAGNOSTIC REPORT</span>
+          <h1 class="text-lg font-bold text-slate-900 mt-0.5">Medical Imaging &amp; AI Clinical Report</h1>
+          <p id="reportModuleLine" class="text-xs text-slate-500 mt-0.5">Preview Mode — Open a signed-off appointment report to view patient findings.</p>
+        </div>
+        <div class="sm:text-right text-xs text-slate-600">
+          <div id="reportDateLine">Signed Off: —</div>
+          <div id="reportStatusLine" class="font-mono font-semibold text-emerald-700 mt-0.5">STATUS: —</div>
+        </div>
+      </div>
+
+      <!-- Patient & Physician Metadata -->
+      <div id="metadataGrid" class="hidden grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-1 text-xs">
+          <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Patient Details</div>
+          <div id="patientNameVal" class="text-sm font-bold text-slate-900">—</div>
+          <div id="patientEmailVal" class="text-slate-600">—</div>
+          <div id="apptMetaVal" class="font-mono text-slate-500 pt-1">Appointment #—</div>
+        </div>
+        <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-1 text-xs">
+          <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Signing Physician</div>
+          <div id="doctorNameVal" class="text-sm font-bold text-slate-900">—</div>
+          <div id="doctorSpecVal" class="text-slate-600">—</div>
+          <div id="signoffTimeVal" class="font-mono text-slate-500 pt-1">Verified: —</div>
+        </div>
+      </div>
+
+      <!-- Doctor Sign-Off Verdict -->
+      <div id="signoffSection" class="hidden p-4 rounded-xl bg-emerald-50 border border-emerald-200 space-y-2">
+        <div class="flex items-center justify-between flex-wrap gap-2">
+          <span class="text-xs font-bold uppercase tracking-wider text-emerald-800">Doctor Sign-Off Verdict</span>
+          <span id="signoffBadge" class="px-2.5 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-white border border-emerald-300 text-emerald-800">CONFIRMED</span>
+        </div>
+        <div id="finalDiagnosisVal" class="text-base font-bold text-slate-900">—</div>
+        <p id="doctorNotesVal" class="text-xs text-slate-700">—</p>
+      </div>
+
+      <!-- AI Classification & Confidence / Metrics -->
+      <div id="aiMetricsSection" class="hidden space-y-3">
+        <h2 class="text-xs font-bold uppercase tracking-wider text-slate-500">AI Model Classification &amp; Metrics</h2>
+        <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <div class="text-[11px] text-slate-500">AI Predicted Class</div>
+            <div id="aiDiagVal" class="text-sm font-bold text-slate-900 mt-0.5">—</div>
+          </div>
+          <div class="sm:text-right">
+            <div class="text-[11px] text-slate-500">Model Confidence</div>
+            <div id="aiConfVal" class="text-lg font-mono font-bold text-cobalt-800">—</div>
+          </div>
+        </div>
+        <div id="metricsBreakdownGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
+      </div>
+
+      <!-- Medical Image & Segmentation Output -->
+      <div id="imagingSection" class="hidden space-y-3">
+        <h2 class="text-xs font-bold uppercase tracking-wider text-slate-500">Medical Scan &amp; Segmentation Output</h2>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div class="rounded-xl border border-slate-200 overflow-hidden bg-slate-50">
+            <div class="px-3 py-2 bg-white border-b border-slate-200 text-xs font-bold text-slate-800">Uploaded / Standardized Scan</div>
+            <div class="aspect-square bg-slate-950 flex items-center justify-center p-2">
+              <img id="reportOriginalImg" src="" alt="Original Medical Scan" class="w-full h-full object-contain" />
+            </div>
+          </div>
+          <div class="rounded-xl border border-slate-200 overflow-hidden bg-slate-50">
+            <div class="px-3 py-2 bg-white border-b border-slate-200 text-xs font-bold text-slate-800">AI Segmentation Output</div>
+            <div class="aspect-square bg-slate-950 flex items-center justify-center p-2">
+              <img id="reportOverlayImg" src="" alt="Segmentation Overlay" class="w-full h-full object-contain" />
+            </div>
+          </div>
+        </div>
+        <div id="masksGallery" class="grid grid-cols-2 sm:grid-cols-4 gap-3"></div>
+      </div>
+
+      <!-- Mandatory Medical Disclaimer -->
+      <div id="disclaimerBox" class="p-4 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-800 leading-relaxed">
+        <strong>Medical Disclaimer:</strong> AI-generated classification labels, confidence scores, and segmentation overlays in this report are assistive clinical decision-support tools for research and evaluation only—not a standalone medical diagnosis. Final diagnostic interpretation and clinical responsibility rest solely with the signing physician.
+      </div>
+    </div>
+  </main>
+
+  <script>
+    (function () {
+      const report = __REPORT_JSON__;
+      if (!report) return;
+
+      const MODULE_LABELS = {
+        ovarian: 'Ovarian Ultrasound Tumor Screening',
+        retina: 'RetinaAI Diabetic Retinopathy Screening',
+        chest_xray: 'Chest X-Ray Thoracic Screening'
+      };
+
+      function escapeHtml(str) {
+        return String(str || '')
+          .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      }
+
+      document.getElementById('reportIdTag').textContent = `REPORT ${report.report_id}`;
+      document.getElementById('reportModuleLine').textContent = MODULE_LABELS[report.appointment.module_type] || report.appointment.module_type;
+      document.getElementById('reportDateLine').textContent = `Appointment Date: ${report.appointment.preferred_date}`;
+      document.getElementById('reportStatusLine').textContent = `STATUS: ${(report.doctor_signoff.signoff_status || '').toUpperCase()}`;
+
+      document.getElementById('metadataGrid').classList.remove('hidden');
+      document.getElementById('patientNameVal').textContent = report.patient.full_name;
+      document.getElementById('patientEmailVal').textContent = report.patient.email || '';
+      document.getElementById('apptMetaVal').textContent = `Appointment #${report.appointment.id} • ${report.appointment.image_filename || 'Uploaded scan'}`;
+
+      document.getElementById('doctorNameVal').textContent = report.doctor.full_name;
+      document.getElementById('doctorSpecVal').textContent = report.doctor.specialty || 'Specialist Physician';
+      document.getElementById('signoffTimeVal').textContent = `Signed off: ${report.doctor_signoff.signed_off_at || '—'}`;
+
+      document.getElementById('signoffSection').classList.remove('hidden');
+      document.getElementById('signoffBadge').textContent = (report.doctor_signoff.signoff_status || 'confirmed').toUpperCase();
+      document.getElementById('finalDiagnosisVal').textContent = report.doctor_signoff.final_diagnosis || report.ai_results.ai_diagnosis;
+      document.getElementById('doctorNotesVal').textContent = report.doctor_signoff.doctor_notes || 'Findings reviewed and verified by signing physician.';
+
+      document.getElementById('aiMetricsSection').classList.remove('hidden');
+      document.getElementById('aiDiagVal').textContent = report.ai_results.ai_diagnosis;
+      const conf = report.ai_results.ai_confidence;
+      document.getElementById('aiConfVal').textContent = conf !== null && conf !== undefined ? `${Number(conf).toFixed(2)}%` : 'N/A';
+
+      // Render metrics (class probabilities + scalars)
+      const metrics = report.ai_results.metrics || {};
+      const metricItems = [];
+      if (Array.isArray(metrics.probabilities)) {
+        metrics.probabilities.forEach((p) => metricItems.push([p.label, `${Number(p.pct).toFixed(1)}%`]));
+      }
+      if (Array.isArray(metrics.scalars)) {
+        metrics.scalars.forEach((s) => metricItems.push([s.label, s.value]));
+      }
+      Object.entries(metrics).forEach(([k, v]) => {
+        if (k === 'probabilities' || k === 'scalars' || typeof v === 'object') return;
+        metricItems.push([k.replace(/_/g, ' '), typeof v === 'number' ? Number(v).toFixed(2) : String(v)]);
+      });
+
+      document.getElementById('metricsBreakdownGrid').innerHTML = metricItems.map(([lbl, val]) => `
+        <div class="p-3 rounded-xl bg-white border border-slate-200 flex items-center justify-between text-xs">
+          <span class="font-medium text-slate-700">${escapeHtml(lbl)}</span>
+          <span class="font-mono font-semibold text-slate-900">${escapeHtml(val)}</span>
+        </div>
+      `).join('');
+
+      document.getElementById('imagingSection').classList.remove('hidden');
+      if (report.ai_results.original_b64) {
+        document.getElementById('reportOriginalImg').src = report.ai_results.original_b64;
+      }
+      if (report.ai_results.overlay_b64 || report.ai_results.original_b64) {
+        document.getElementById('reportOverlayImg').src = report.ai_results.overlay_b64 || report.ai_results.original_b64;
+      }
+
+      const masks = report.ai_results.masks || {};
+      const maskEntries = Object.entries(masks).filter(([, src]) => Boolean(src));
+      document.getElementById('masksGallery').innerHTML = maskEntries.map(([k, src]) => `
+        <div class="rounded-xl border border-slate-200 overflow-hidden bg-slate-50">
+          <div class="px-2.5 py-1.5 bg-white border-b border-slate-200 text-[11px] font-mono text-slate-700 truncate">${escapeHtml(k)}</div>
+          <div class="aspect-square mask-checkerboard flex items-center justify-center p-1">
+            <img src="${src}" alt="${escapeHtml(k)}" class="w-full h-full object-contain" />
+          </div>
+        </div>
+      `).join('');
+
+      if (report.medical_disclaimer) {
+        document.getElementById('disclaimerBox').innerHTML = `<strong>Medical Disclaimer:</strong> ${escapeHtml(report.medical_disclaimer.replace(/^IMPORTANT MEDICAL DISCLAIMER:\s*/i, ''))}`;
+      }
+    })();
+  </script>
+</body>
+</html>

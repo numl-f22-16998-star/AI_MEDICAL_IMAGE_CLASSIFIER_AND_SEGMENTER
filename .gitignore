@@ -1,0 +1,12 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+hms.db
+.env
+
+# Flutter build & tooling artifacts
+patient/.dart_tool/
+patient/build/
+patient/.packages

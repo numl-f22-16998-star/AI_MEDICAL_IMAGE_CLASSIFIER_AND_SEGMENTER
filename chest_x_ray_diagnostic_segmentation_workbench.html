@@ -1,0 +1,1599 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chest X-Ray Diagnostic & Segmentation Workbench</title>
+
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            indigoMed: {
+              50: '#EEF2FF',
+              100: '#E0E7FF',
+              200: '#C7D2FE',
+              600: '#4F46E5',
+              700: '#4338CA',
+              800: '#3730A3',
+              900: '#312E81',
+              950: '#1E1B4B',
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    /* Radiograph sweep scanline animation during active inference */
+    @keyframes xraySweep {
+      0% { transform: translateY(-100%); opacity: 0; }
+      15% { opacity: 0.95; }
+      85% { opacity: 0.95; }
+      100% { transform: translateY(340px); opacity: 0; }
+    }
+    .animate-xray-sweep {
+      animation: xraySweep 2.2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+    }
+
+    /* Clinical range slider styling */
+    input[type="range"].clinical-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      background: transparent;
+      cursor: pointer;
+    }
+    input[type="range"].clinical-slider::-webkit-slider-runnable-track {
+      height: 6px;
+      border-radius: 999px;
+      background: #E2E8F0;
+    }
+    input[type="range"].clinical-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      margin-top: -5px;
+      background-color: #3730A3;
+      height: 16px;
+      width: 16px;
+      border-radius: 50%;
+      border: 2px solid #FFFFFF;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.35);
+      transition: transform 0.15s ease;
+    }
+    input[type="range"].clinical-slider::-webkit-slider-thumb:hover {
+      transform: scale(1.15);
+    }
+
+    /* Checkerboard backdrop for transparent/dark segmentation masks */
+    .mask-checkerboard {
+      background-color: #090D16;
+      background-image:
+        linear-gradient(45deg, #131B2E 25%, transparent 25%),
+        linear-gradient(-45deg, #131B2E 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #131B2E 75%),
+        linear-gradient(-45deg, transparent 75%, #131B2E 75%);
+      background-size: 16px 16px;
+      background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+    }
+
+    /* Custom scrollbar for JSON inspector */
+    .json-scroll::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    .json-scroll::-webkit-scrollbar-track {
+      background: #0F172A;
+    }
+    .json-scroll::-webkit-scrollbar-thumb {
+      background: #334155;
+      border-radius: 4px;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 font-sans antialiased min-h-screen flex flex-col">
+
+  <!-- Top Clinical Header -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+      
+      <!-- Brand & Title -->
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-10 h-10 rounded-xl bg-indigoMed-900 flex items-center justify-center text-white shadow-xs shrink-0">
+          <!-- Thoracic / Radiograph SVG Icon -->
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="3" y="3" width="18" height="18" rx="3" />
+            <path d="M12 6v12" stroke-linecap="round" />
+            <path d="M8 9c1.5 0 2.5 1 4 1s2.5-1 4-1" stroke-linecap="round" />
+            <path d="M7.5 13c1.8 0 3 1 4.5 1s2.7-1 4.5-1" stroke-linecap="round" />
+            <path d="M8.5 16.5c1.3 0 2.2.7 3.5.7s2.2-.7 3.5-.7" stroke-linecap="round" />
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2 flex-wrap">
+            <h1 class="text-base sm:text-lg font-bold tracking-tight text-slate-900">
+              Chest X-Ray Diagnostic &amp; Segmentation Workbench
+            </h1>
+            <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-indigoMed-50 text-indigoMed-800 border border-indigoMed-200">
+              CLAHE 256×256 + Multi-Mask
+            </span>
+          </div>
+          <p class="text-xs text-slate-500 mt-0.5 truncate">
+            Shared Hugging Face container with <code class="font-mono text-slate-700">/predict</code> • Thoracic pathology classification &amp; lesion segmentation
+          </p>
+        </div>
+      </div>
+
+      <!-- Endpoint Status Pill & Swagger Docs Link -->
+      <div class="flex items-center gap-2.5 flex-wrap shrink-0">
+        <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-100 border border-slate-200 text-xs font-mono text-slate-700 max-w-full">
+          <span id="serverStatusDot" class="w-2 h-2 rounded-full bg-amber-400 shrink-0"></span>
+          <span class="truncate">suleman87-ovarian-fastapi-backend.hf.space/predict_xray</span>
+        </div>
+
+        <a href="https://suleman87-ovarian-fastapi-backend.hf.space/docs"
+           target="_blank"
+           rel="noopener noreferrer"
+           class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 hover:text-indigoMed-700 hover:border-indigoMed-300 transition-colors shadow-2xs">
+          <svg class="w-3.5 h-3.5 text-indigoMed-700" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/>
+            <polyline points="14 2 14 8 20 8"/>
+            <line x1="16" y1="13" x2="8" y2="13"/>
+            <line x1="16" y1="17" x2="8" y2="17"/>
+          </svg>
+          <span>Swagger /docs</span>
+          <svg class="w-3 h-3 text-slate-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/>
+            <polyline points="15 3 21 3 21 9"/>
+            <line x1="10" y1="14" x2="21" y2="3"/>
+          </svg>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <!-- Toast Notification Container (Replaces alert()) -->
+  <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Main Two-Column Clinical Workspace -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+      <!-- ===================================================================== -->
+      <!-- LEFT COLUMN (4 cols): Radiograph Upload & Inference Telemetry         -->
+      <!-- ===================================================================== -->
+      <section class="lg:col-span-4 space-y-5">
+
+        <!-- 1. Radiograph Input Card -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-hidden">
+          <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-2">
+            <div>
+              <h2 class="text-sm font-bold text-slate-900">1. Chest Radiograph Input</h2>
+              <p class="text-xs text-slate-500 mt-0.5">
+                Form field <code class="font-mono text-indigoMed-700 bg-indigoMed-50 px-1 rounded">file</code> • PA / AP Chest X-Ray
+              </p>
+            </div>
+            <button id="clearBtn"
+                    type="button"
+                    class="hidden inline-flex items-center gap-1 text-xs font-semibold text-slate-600 hover:text-rose-600 px-2.5 py-1.5 rounded-lg hover:bg-rose-50 border border-transparent hover:border-rose-200 transition-colors">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
+                <path stroke-linecap="round" stroke-linejoin="round" d="M3 3v5h5"/>
+              </svg>
+              <span>Reset</span>
+            </button>
+          </div>
+
+          <div class="p-5">
+            <!-- Hidden File Input -->
+            <input id="fileInput"
+                   type="file"
+                   accept="image/png, image/jpeg, image/jpg, image/webp, image/bmp"
+                   class="hidden" />
+
+            <!-- Dropzone State -->
+            <div id="dropZone"
+                 role="button"
+                 tabindex="0"
+                 class="border-2 border-dashed border-slate-300 hover:border-indigoMed-600 bg-slate-50/70 hover:bg-indigoMed-50/30 rounded-xl p-6 text-center cursor-pointer transition-all group">
+              <div class="w-12 h-12 rounded-xl bg-white border border-slate-200 shadow-2xs flex items-center justify-center mx-auto mb-3 group-hover:scale-105 transition-transform text-indigoMed-700">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                  <polyline points="17 8 12 3 7 8"/>
+                  <line x1="12" y1="3" x2="12" y2="15"/>
+                </svg>
+              </div>
+              <p class="text-sm font-semibold text-slate-800">Drop chest X-ray image here</p>
+              <p class="text-xs text-slate-500 mt-1">or <span class="text-indigoMed-700 font-semibold underline">click to browse local files</span></p>
+              <div class="mt-4 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-[11px] font-mono text-slate-500">
+                PNG • JPG • JPEG • WEBP • BMP
+              </div>
+            </div>
+
+            <!-- Selected Radiograph Preview -->
+            <div id="previewContainer" class="hidden space-y-3">
+              <div class="relative rounded-xl overflow-hidden bg-slate-950 border border-slate-200 aspect-square flex items-center justify-center">
+                <img id="localPreviewImg" src="" alt="Selected Chest X-Ray" class="w-full h-full object-contain" />
+
+                <!-- Active Inference Scanline Overlay -->
+                <div id="scanOverlay" class="hidden absolute inset-0 bg-indigoMed-950/60 backdrop-blur-[1px] flex flex-col items-center justify-center p-4">
+                  <div class="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-transparent via-cyan-400 to-transparent shadow-[0_0_16px_#22d3ee] animate-xray-sweep"></div>
+                  <div class="bg-slate-900/95 border border-slate-700 rounded-xl px-4 py-3 text-center shadow-lg">
+                    <div class="flex items-center justify-center gap-2 text-cyan-300 font-mono text-xs sm:text-sm font-semibold">
+                      <svg class="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24">
+                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                      </svg>
+                      <span>Analyzing Radiograph...</span>
+                    </div>
+                    <p id="overlayTimerText" class="text-xs font-mono text-slate-300 mt-1">Elapsed: 0.0s</p>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Image Dimensions & File Size Bar -->
+              <div class="grid grid-cols-3 gap-2 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+                <div class="truncate">
+                  <span class="text-[10px] uppercase tracking-wider text-slate-400 block">File</span>
+                  <span id="metaFileName" class="font-medium text-slate-800 truncate block">xray.png</span>
+                </div>
+                <div class="text-center">
+                  <span class="text-[10px] uppercase tracking-wider text-slate-400 block">Dimensions</span>
+                  <span id="metaDimensions" class="font-mono font-medium text-slate-800">— × —</span>
+                </div>
+                <div class="text-right">
+                  <span class="text-[10px] uppercase tracking-wider text-slate-400 block">Size</span>
+                  <span id="metaFileSize" class="font-mono font-medium text-slate-800">0 KB</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Primary Submit CTA -->
+            <button id="analyzeBtn"
+                    type="button"
+                    disabled
+                    class="mt-4 w-full py-3 px-4 rounded-xl font-semibold text-sm text-white bg-indigoMed-800 hover:bg-indigoMed-900 disabled:bg-slate-300 disabled:text-slate-500 disabled:cursor-not-allowed shadow-xs transition-all flex items-center justify-center gap-2">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <circle cx="11" cy="11" r="8"/>
+                <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+              </svg>
+              <span id="analyzeBtnText">Run X-Ray Analysis</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- 2. Cold-Start & Inference Telemetry Card -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-2xs">
+          <div class="flex items-start gap-3">
+            <div id="telemetryIconWrap" class="w-8 h-8 rounded-xl bg-amber-50 border border-amber-200 text-amber-600 flex items-center justify-center shrink-0 mt-0.5">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <circle cx="12" cy="12" r="10"/>
+                <polyline points="12 6 12 12 16 14"/>
+              </svg>
+            </div>
+            <div class="flex-1 min-w-0">
+              <div class="flex items-center justify-between gap-2">
+                <h3 id="telemetryTitle" class="text-xs font-bold text-slate-900">Hugging Face Cold-Start Telemetry</h3>
+                <span id="liveTimerBadge" class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 font-mono text-xs font-semibold border border-slate-200">
+                  0.0s
+                </span>
+              </div>
+              <p id="telemetryDescription" class="text-xs text-slate-600 mt-1 leading-relaxed">
+                Hosted on Hugging Face Spaces free tier. If the container is inactive, initial wake-up takes <span class="font-semibold text-slate-800">30–50 seconds</span>; subsequent warm X-ray scans complete in <span class="font-semibold text-slate-800">2–4 seconds</span>.
+              </p>
+
+              <!-- Progress Bar Active During Request -->
+              <div id="coldStartProgressWrap" class="hidden mt-3">
+                <div class="w-full bg-slate-100 rounded-full h-1.5 overflow-hidden">
+                  <div id="coldStartProgressBar" class="bg-indigoMed-700 h-1.5 rounded-full transition-all duration-300" style="width: 6%"></div>
+                </div>
+                <p id="coldStartStageText" class="text-[11px] font-mono text-slate-500 mt-1.5">
+                  Dispatching multipart/form-data to /predict_xray...
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 3. Structured Error Diagnostic Banner with Retry -->
+        <div id="errorCard" class="hidden bg-rose-50 rounded-2xl border border-rose-200 p-4 shadow-2xs">
+          <div class="flex items-start gap-3">
+            <div class="w-8 h-8 rounded-xl bg-rose-100 text-rose-700 flex items-center justify-center shrink-0">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/>
+                <line x1="12" y1="9" x2="12" y2="13"/>
+                <line x1="12" y1="17" x2="12.01" y2="17"/>
+              </svg>
+            </div>
+            <div class="flex-1 min-w-0">
+              <div class="flex items-center justify-between gap-2">
+                <h3 class="text-xs font-bold text-rose-950">Inference Request Failed</h3>
+                <span id="errorCodeBadge" class="font-mono text-[11px] px-2 py-0.5 rounded bg-rose-100 text-rose-800 font-semibold">ERR</span>
+              </div>
+              <p id="errorMessageText" class="text-xs text-rose-800 mt-1 leading-relaxed break-words">
+                Unable to reach FastAPI endpoint.
+              </p>
+              <button id="retryBtn"
+                      type="button"
+                      class="mt-3 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-700 hover:bg-rose-800 text-white text-xs font-semibold transition-colors shadow-2xs">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <polyline points="23 4 23 10 17 10"/>
+                  <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/>
+                </svg>
+                <span>Retry Request</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 4. Color-Coded Pathology Legend Reference Card -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-2xs">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-3">Segmentation Color Legend</h3>
+          <div class="space-y-2 text-xs">
+            <div class="flex items-center justify-between p-2.5 rounded-xl bg-rose-50/70 border border-rose-100">
+              <div class="flex items-center gap-2.5">
+                <span class="w-3.5 h-3.5 rounded-sm bg-[#EF4444] border border-red-700/30 shrink-0"></span>
+                <span class="font-semibold text-slate-800">COVID-19 Opacities</span>
+              </div>
+              <span class="font-mono text-[11px] text-slate-500">covid19_mask_b64</span>
+            </div>
+            <div class="flex items-center justify-between p-2.5 rounded-xl bg-cyan-50/70 border border-cyan-100">
+              <div class="flex items-center gap-2.5">
+                <span class="w-3.5 h-3.5 rounded-sm bg-[#06B6D4] border border-cyan-700/30 shrink-0"></span>
+                <span class="font-semibold text-slate-800">Pneumothorax Region</span>
+              </div>
+              <span class="font-mono text-[11px] text-slate-500">pneumothorax_mask_b64</span>
+            </div>
+            <div class="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 border border-slate-200/80">
+              <div class="flex items-center gap-2.5">
+                <span class="w-3.5 h-3.5 rounded-sm bg-slate-700 shrink-0"></span>
+                <span class="font-semibold text-slate-800">CLAHE Preprocessed Input</span>
+              </div>
+              <span class="font-mono text-[11px] text-slate-500">256×256 PNG</span>
+            </div>
+          </div>
+        </div>
+
+      </section>
+
+      <!-- ===================================================================== -->
+      <!-- RIGHT COLUMN (8 cols): Diagnostic Verdict & Multi-Layer Viewer        -->
+      <!-- ===================================================================== -->
+      <section class="lg:col-span-8 space-y-5">
+
+        <!-- Empty Initial State -->
+        <div id="emptyResultsState" class="bg-white rounded-2xl border border-slate-200 p-8 sm:p-12 text-center shadow-2xs">
+          <div class="w-16 h-16 rounded-2xl bg-indigoMed-50 border border-indigoMed-100 flex items-center justify-center mx-auto mb-4 text-indigoMed-800">
+            <svg class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24">
+              <rect x="3" y="3" width="18" height="18" rx="3" />
+              <path d="M12 7v10M8 10h8M8 14h8" stroke-linecap="round"/>
+            </svg>
+          </div>
+          <h2 class="text-base font-bold text-slate-900">Awaiting Chest Radiograph Inference</h2>
+          <p class="text-sm text-slate-500 max-w-md mx-auto mt-1.5 leading-relaxed">
+            Upload a chest X-ray image on the left and click <span class="font-semibold text-slate-700">Run X-Ray Analysis</span> to classify Normal, COVID-19, or Pneumothorax and inspect CLAHE-enhanced lesion masks.
+          </p>
+
+          <div class="mt-6 grid grid-cols-2 sm:grid-cols-4 gap-3 max-w-xl mx-auto text-left">
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/70">
+              <p class="text-[11px] font-mono text-indigoMed-700 font-semibold">PREPROC</p>
+              <p class="text-xs font-semibold text-slate-800 mt-0.5">256×256 CLAHE</p>
+            </div>
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/70">
+              <p class="text-[11px] font-mono text-indigoMed-700 font-semibold">CLASSIFIER</p>
+              <p class="text-xs font-semibold text-slate-800 mt-0.5">3-Class Softmax</p>
+            </div>
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/70">
+              <p class="text-[11px] font-mono text-indigoMed-700 font-semibold">SEGMENTATION</p>
+              <p class="text-xs font-semibold text-slate-800 mt-0.5">COVID &amp; PTX Masks</p>
+            </div>
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/70">
+              <p class="text-[11px] font-mono text-indigoMed-700 font-semibold">COMPOSITOR</p>
+              <p class="text-xs font-semibold text-slate-800 mt-0.5">Live Layer Mixer</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Active Results Workspace -->
+        <div id="resultsWorkspace" class="hidden space-y-5">
+
+          <!-- 1. Diagnostic Classification & 3-Class Probability Card -->
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-2xs space-y-5">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-100">
+              <div>
+                <div class="flex items-center gap-2">
+                  <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Classification Verdict</span>
+                  <span id="latencyBadge" class="px-2 py-0.5 rounded-full text-[11px] font-mono bg-slate-100 text-slate-600 border border-slate-200">
+                    Latency: 2.3s
+                  </span>
+                </div>
+                <div class="mt-2 flex flex-wrap items-center gap-3">
+                  <span id="diagnosisBadge" class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-sm sm:text-base font-bold border">
+                    <span id="diagnosisDot" class="w-2.5 h-2.5 rounded-full"></span>
+                    <span id="diagnosisLabel">COVID-19</span>
+                  </span>
+                  <span id="diagnosisSubNote" class="text-xs text-slate-500">
+                    Pulmonary parenchymal involvement detected
+                  </span>
+                </div>
+              </div>
+
+              <!-- Overall Confidence Display -->
+              <div class="sm:text-right min-w-[160px]">
+                <span class="text-xs font-medium text-slate-500 block">Primary Confidence</span>
+                <span id="confidenceText" class="text-2xl sm:text-3xl font-bold font-mono text-slate-900 mt-0.5 block">
+                  97.62%
+                </span>
+              </div>
+            </div>
+
+            <!-- 3-Class Horizontal Probability Breakdown Bars -->
+            <div>
+              <div class="flex items-center justify-between text-xs mb-3">
+                <span class="font-bold uppercase tracking-wider text-slate-600">3-Class Probability Distribution</span>
+                <span class="font-mono text-[11px] text-slate-400">Softmax Output (%)</span>
+              </div>
+
+              <div class="space-y-3">
+                <!-- Normal Probability -->
+                <div class="space-y-1">
+                  <div class="flex items-center justify-between text-xs">
+                    <div class="flex items-center gap-2">
+                      <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+                      <span class="font-semibold text-slate-800">Normal</span>
+                      <span class="font-mono text-[11px] text-slate-400">normal_probability</span>
+                    </div>
+                    <span id="probNormalText" class="font-mono font-semibold text-slate-800">0.00%</span>
+                  </div>
+                  <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+                    <div id="probNormalBar" class="h-full rounded-full bg-emerald-500 transition-all duration-500" style="width: 0%"></div>
+                  </div>
+                </div>
+
+                <!-- COVID-19 Probability -->
+                <div class="space-y-1">
+                  <div class="flex items-center justify-between text-xs">
+                    <div class="flex items-center gap-2">
+                      <span class="w-2.5 h-2.5 rounded-full bg-rose-600"></span>
+                      <span class="font-semibold text-slate-800">COVID-19</span>
+                      <span class="font-mono text-[11px] text-slate-400">covid19_probability</span>
+                    </div>
+                    <span id="probCovidText" class="font-mono font-semibold text-slate-800">0.00%</span>
+                  </div>
+                  <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+                    <div id="probCovidBar" class="h-full rounded-full bg-rose-600 transition-all duration-500" style="width: 0%"></div>
+                  </div>
+                </div>
+
+                <!-- Pneumothorax Probability -->
+                <div class="space-y-1">
+                  <div class="flex items-center justify-between text-xs">
+                    <div class="flex items-center gap-2">
+                      <span class="w-2.5 h-2.5 rounded-full bg-cyan-500"></span>
+                      <span class="font-semibold text-slate-800">Pneumothorax</span>
+                      <span class="font-mono text-[11px] text-slate-400">pneumothorax_probability</span>
+                    </div>
+                    <span id="probPtxText" class="font-mono font-semibold text-slate-800">0.00%</span>
+                  </div>
+                  <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+                    <div id="probPtxBar" class="h-full rounded-full bg-cyan-500 transition-all duration-500" style="width: 0%"></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 2. Multi-Mode Segmentation & CLAHE Viewer (4 Interactive Tabs) -->
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-hidden">
+            
+            <!-- Viewer Header -->
+            <div class="px-5 py-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h2 class="text-sm font-bold text-slate-900">Multi-Mode Segmentation &amp; CLAHE Viewer</h2>
+                <p class="text-xs text-slate-500 mt-0.5">256×256 CLAHE-enhanced radiograph &amp; pathology segmentation masks</p>
+              </div>
+
+              <button id="downloadPrimaryOverlayBtn"
+                      type="button"
+                      class="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold text-indigoMed-800 bg-indigoMed-50 hover:bg-indigoMed-100 border border-indigoMed-200 transition-colors self-start sm:self-auto">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                  <polyline points="7 10 12 15 17 10"/>
+                  <line x1="12" y1="15" x2="12" y2="3"/>
+                </svg>
+                <span id="downloadPrimaryLabel">Download Overlay PNG</span>
+              </button>
+            </div>
+
+            <!-- 4 Interactive Tabs -->
+            <div class="px-5 pt-2.5 bg-slate-50 border-b border-slate-200 flex overflow-x-auto gap-1.5">
+              <button type="button" data-tab="overlay" class="viewer-tab px-3.5 py-2.5 text-xs font-semibold rounded-t-xl border-b-2 border-indigoMed-800 text-indigoMed-900 bg-white whitespace-nowrap transition-colors">
+                1. Combined Overlay
+              </button>
+              <button type="button" data-tab="compare" class="viewer-tab px-3.5 py-2.5 text-xs font-medium rounded-t-xl border-b-2 border-transparent text-slate-600 hover:text-slate-900 whitespace-nowrap transition-colors">
+                2. CLAHE vs. Overlay
+              </button>
+              <button type="button" data-tab="mixer" class="viewer-tab px-3.5 py-2.5 text-xs font-medium rounded-t-xl border-b-2 border-transparent text-slate-600 hover:text-slate-900 whitespace-nowrap transition-colors">
+                3. Interactive Layer Mixer
+              </button>
+              <button type="button" data-tab="allmasks" class="viewer-tab px-3.5 py-2.5 text-xs font-medium rounded-t-xl border-b-2 border-transparent text-slate-600 hover:text-slate-900 whitespace-nowrap transition-colors">
+                4. All Masks &amp; JSON/cURL
+              </button>
+            </div>
+
+            <!-- ============================================================= -->
+            <!-- TAB 1: Combined Overlay (overlay_base64 with fallback)        -->
+            <!-- ============================================================= -->
+            <div id="tabPanel-overlay" class="viewer-panel p-5 space-y-4">
+              <!-- Color Legend Pill Bar -->
+              <div class="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+                <span class="font-semibold text-slate-700">Overlay Color Key:</span>
+                <div class="flex flex-wrap items-center gap-3">
+                  <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-rose-50 text-rose-800 border border-rose-200 font-medium">
+                    <span class="w-2.5 h-2.5 rounded-full bg-[#EF4444]"></span>
+                    Red = COVID-19
+                  </span>
+                  <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-cyan-50 text-cyan-800 border border-cyan-200 font-medium">
+                    <span class="w-2.5 h-2.5 rounded-full bg-[#06B6D4]"></span>
+                    Cyan = Pneumothorax
+                  </span>
+                </div>
+              </div>
+
+              <!-- Fallback Notice (shown if overlay_base64 is empty, e.g., Normal scan) -->
+              <div id="overlayFallbackBanner" class="hidden max-w-md mx-auto p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900 flex items-start gap-2.5">
+                <svg class="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/>
+                  <polyline points="22 4 12 14.01 9 11.01"/>
+                </svg>
+                <div>
+                  <strong>No Lesion Overlay Generated:</strong> Because <code class="font-mono">overlay_base64</code> was empty for this scan, displaying the 256×256 CLAHE-enhanced radiograph (<code class="font-mono">original_b64</code>).
+                </div>
+              </div>
+
+              <!-- Main Overlay Image Box -->
+              <div class="max-w-md mx-auto">
+                <div class="relative rounded-2xl overflow-hidden bg-slate-950 border border-slate-200 aspect-square flex items-center justify-center shadow-inner">
+                  <img id="tab1OverlayImg" src="" alt="Combined Lesion Overlay" class="w-full h-full object-contain" />
+                  <span id="tab1Tag" class="absolute top-3 left-3 px-2.5 py-1 rounded-lg bg-slate-900/85 backdrop-blur-xs text-white font-mono text-[11px] border border-white/10">
+                    overlay_base64 (256×256)
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <!-- ============================================================= -->
+            <!-- TAB 2: CLAHE vs. Overlay Comparison                           -->
+            <!-- ============================================================= -->
+            <div id="tabPanel-compare" class="viewer-panel hidden p-5">
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <!-- Left: 256x256 CLAHE-Enhanced Input -->
+                <div class="space-y-2">
+                  <div class="flex items-center justify-between">
+                    <div>
+                      <span class="text-xs font-bold text-slate-800 block">256×256 CLAHE-Enhanced Input</span>
+                      <span class="font-mono text-[11px] text-slate-500">original_b64</span>
+                    </div>
+                    <button id="downloadClaheBtn"
+                            type="button"
+                            class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 transition-colors">
+                      <span>Export PNG</span>
+                    </button>
+                  </div>
+                  <div class="rounded-xl overflow-hidden bg-slate-950 border border-slate-200 aspect-square flex items-center justify-center">
+                    <img id="compareClaheImg" src="" alt="256x256 CLAHE Enhanced X-Ray" class="w-full h-full object-contain" />
+                  </div>
+                </div>
+
+                <!-- Right: Color-Coded Overlay / Combined Mask -->
+                <div class="space-y-2">
+                  <div class="flex items-center justify-between">
+                    <div>
+                      <span id="compareRightTitle" class="text-xs font-bold text-slate-800 block">Color-Coded Lesion Overlay</span>
+                      <span id="compareRightKey" class="font-mono text-[11px] text-slate-500">overlay_base64</span>
+                    </div>
+                    <button id="downloadCompareRightBtn"
+                            type="button"
+                            class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold text-indigoMed-700 bg-indigoMed-50 hover:bg-indigoMed-100 border border-indigoMed-200 transition-colors">
+                      <span>Export PNG</span>
+                    </button>
+                  </div>
+                  <div class="rounded-xl overflow-hidden bg-slate-950 border border-slate-200 aspect-square flex items-center justify-center">
+                    <img id="compareOverlayImg" src="" alt="Lesion Overlay" class="w-full h-full object-contain" />
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- ============================================================= -->
+            <!-- TAB 3: Interactive Layer Mixer (HTML5 Canvas Compositor)      -->
+            <!-- ============================================================= -->
+            <div id="tabPanel-mixer" class="viewer-panel hidden p-5">
+              <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-center">
+                
+                <!-- Composite Canvas Viewport (7 cols) -->
+                <div class="lg:col-span-7">
+                  <div class="relative rounded-2xl overflow-hidden bg-slate-950 border border-slate-200 aspect-square max-w-md mx-auto flex items-center justify-center shadow-inner">
+                    <canvas id="mixerCanvas" class="w-full h-full object-contain block"></canvas>
+                    <span class="absolute top-3 left-3 px-2.5 py-1 rounded-lg bg-slate-900/85 text-white font-mono text-[11px] border border-white/10">
+                      Live Canvas Compositor (256×256)
+                    </span>
+                  </div>
+                </div>
+
+                <!-- Pathology Layer Controls (5 cols) -->
+                <div class="lg:col-span-5 space-y-3.5">
+                  <div class="flex items-center justify-between">
+                    <h3 class="text-xs font-bold uppercase tracking-wider text-slate-600">Pathology Mask Controls</h3>
+                    <button id="resetMixerBtn" type="button" class="text-xs font-semibold text-indigoMed-700 hover:underline">
+                      Reset (75%)
+                    </button>
+                  </div>
+
+                  <!-- COVID-19 Mask Layer (Red Tint) -->
+                  <div class="p-3.5 rounded-xl border border-rose-200/80 bg-rose-50/40 space-y-2.5">
+                    <div class="flex items-center justify-between">
+                      <label class="inline-flex items-center gap-2 cursor-pointer">
+                        <input id="toggleCovidMask" type="checkbox" checked class="w-4 h-4 rounded text-rose-600 focus:ring-rose-500" />
+                        <span class="w-3 h-3 rounded-xs bg-[#EF4444]"></span>
+                        <span class="text-xs font-bold text-slate-800">COVID-19 Mask</span>
+                      </label>
+                      <span id="opacityCovidLabel" class="font-mono text-xs font-semibold text-rose-700">75%</span>
+                    </div>
+                    <input id="sliderCovidMask" type="range" min="0" max="100" value="75" class="clinical-slider w-full" />
+                    <p class="text-[11px] font-mono text-slate-500">covid19_mask_b64 • Crimson Red Tint</p>
+                  </div>
+
+                  <!-- Pneumothorax Mask Layer (Cyan Tint) -->
+                  <div class="p-3.5 rounded-xl border border-cyan-200/80 bg-cyan-50/40 space-y-2.5">
+                    <div class="flex items-center justify-between">
+                      <label class="inline-flex items-center gap-2 cursor-pointer">
+                        <input id="togglePtxMask" type="checkbox" checked class="w-4 h-4 rounded text-cyan-600 focus:ring-cyan-500" />
+                        <span class="w-3 h-3 rounded-xs bg-[#06B6D4]"></span>
+                        <span class="text-xs font-bold text-slate-800">Pneumothorax Mask</span>
+                      </label>
+                      <span id="opacityPtxLabel" class="font-mono text-xs font-semibold text-cyan-700">75%</span>
+                    </div>
+                    <input id="sliderPtxMask" type="range" min="0" max="100" value="75" class="clinical-slider w-full" />
+                    <p class="text-[11px] font-mono text-slate-500">pneumothorax_mask_b64 • Cyan Tint</p>
+                  </div>
+
+                  <!-- Export Composite Canvas Button -->
+                  <button id="exportMixerCanvasBtn"
+                          type="button"
+                          class="w-full py-2.5 px-3 rounded-xl text-xs font-semibold text-white bg-indigoMed-800 hover:bg-indigoMed-900 transition-colors flex items-center justify-center gap-1.5 shadow-2xs">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                      <polyline points="7 10 12 15 17 10"/>
+                      <line x1="12" y1="15" x2="12" y2="3"/>
+                    </svg>
+                    <span>Export Custom Composite PNG</span>
+                  </button>
+                </div>
+
+              </div>
+            </div>
+
+            <!-- ============================================================= -->
+            <!-- TAB 4: All Masks 4-Card Grid & JSON/cURL Inspector            -->
+            <!-- ============================================================= -->
+            <div id="tabPanel-allmasks" class="viewer-panel hidden p-5 space-y-6">
+              
+              <!-- 4-Card Mask Grid -->
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                
+                <!-- Card 1: original_b64 (256x256 CLAHE) -->
+                <div class="rounded-xl border border-slate-200 overflow-hidden bg-slate-50">
+                  <div class="px-3.5 py-2.5 bg-white border-b border-slate-200 flex items-center justify-between">
+                    <div>
+                      <span class="text-xs font-bold text-slate-800 block">256×256 CLAHE Input</span>
+                      <span class="font-mono text-[11px] text-slate-400">original_b64</span>
+                    </div>
+                    <button type="button" data-export-key="original_b64" class="grid-export-btn text-xs font-semibold text-indigoMed-700 hover:bg-indigoMed-50 px-2.5 py-1 rounded-lg border border-indigoMed-200 transition-colors">
+                      Export PNG
+                    </button>
+                  </div>
+                  <div class="aspect-square mask-checkerboard flex items-center justify-center">
+                    <img id="gridOriginalImg" src="" alt="256x256 CLAHE Input" class="w-full h-full object-contain" />
+                  </div>
+                </div>
+
+                <!-- Card 2: mask_b64 (Combined Mask) -->
+                <div class="rounded-xl border border-slate-200 overflow-hidden bg-slate-50">
+                  <div class="px-3.5 py-2.5 bg-white border-b border-slate-200 flex items-center justify-between">
+                    <div>
+                      <span class="text-xs font-bold text-slate-800 block">Combined Lesion Mask</span>
+                      <span class="font-mono text-[11px] text-slate-400">mask_b64</span>
+                    </div>
+                    <button type="button" data-export-key="mask_b64" class="grid-export-btn text-xs font-semibold text-indigoMed-700 hover:bg-indigoMed-50 px-2.5 py-1 rounded-lg border border-indigoMed-200 transition-colors">
+                      Export PNG
+                    </button>
+                  </div>
+                  <div class="aspect-square mask-checkerboard flex items-center justify-center">
+                    <img id="gridCombinedMaskImg" src="" alt="Combined Lesion Mask" class="w-full h-full object-contain" />
+                  </div>
+                </div>
+
+                <!-- Card 3: covid19_mask_b64 -->
+                <div class="rounded-xl border border-slate-200 overflow-hidden bg-slate-50">
+                  <div class="px-3.5 py-2.5 bg-white border-b border-slate-200 flex items-center justify-between">
+                    <div class="flex items-center gap-2">
+                      <span class="w-2.5 h-2.5 rounded-full bg-rose-600 shrink-0"></span>
+                      <div>
+                        <span class="text-xs font-bold text-slate-800 block">COVID-19 Lesion Mask</span>
+                        <span class="font-mono text-[11px] text-slate-400">covid19_mask_b64</span>
+                      </div>
+                    </div>
+                    <button type="button" data-export-key="covid19_mask_b64" class="grid-export-btn text-xs font-semibold text-indigoMed-700 hover:bg-indigoMed-50 px-2.5 py-1 rounded-lg border border-indigoMed-200 transition-colors">
+                      Export PNG
+                    </button>
+                  </div>
+                  <div class="aspect-square mask-checkerboard flex items-center justify-center">
+                    <img id="gridCovidMaskImg" src="" alt="COVID-19 Lesion Mask" class="w-full h-full object-contain" />
+                  </div>
+                </div>
+
+                <!-- Card 4: pneumothorax_mask_b64 -->
+                <div class="rounded-xl border border-slate-200 overflow-hidden bg-slate-50">
+                  <div class="px-3.5 py-2.5 bg-white border-b border-slate-200 flex items-center justify-between">
+                    <div class="flex items-center gap-2">
+                      <span class="w-2.5 h-2.5 rounded-full bg-cyan-500 shrink-0"></span>
+                      <div>
+                        <span class="text-xs font-bold text-slate-800 block">Pneumothorax Lesion Mask</span>
+                        <span class="font-mono text-[11px] text-slate-400">pneumothorax_mask_b64</span>
+                      </div>
+                    </div>
+                    <button type="button" data-export-key="pneumothorax_mask_b64" class="grid-export-btn text-xs font-semibold text-indigoMed-700 hover:bg-indigoMed-50 px-2.5 py-1 rounded-lg border border-indigoMed-200 transition-colors">
+                      Export PNG
+                    </button>
+                  </div>
+                  <div class="aspect-square mask-checkerboard flex items-center justify-center">
+                    <img id="gridPtxMaskImg" src="" alt="Pneumothorax Lesion Mask" class="w-full h-full object-contain" />
+                  </div>
+                </div>
+
+              </div>
+
+              <!-- Syntax-Highlighted JSON & cURL Inspector -->
+              <div class="space-y-2.5 pt-2 border-t border-slate-200">
+                <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-900 text-slate-200 px-4 py-2.5 rounded-xl">
+                  <div class="flex items-center gap-2">
+                    <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+                    <span class="font-mono text-xs">POST /predict_xray • JSON Response</span>
+                  </div>
+
+                  <div class="flex flex-wrap items-center gap-2">
+                    <button id="toggleFullBase64Btn"
+                            type="button"
+                            class="px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition-colors">
+                      Show Full Base64 Strings
+                    </button>
+                    <button id="copyJsonBtn"
+                            type="button"
+                            class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-indigoMed-700 hover:bg-indigoMed-600 text-white transition-colors">
+                      Copy JSON
+                    </button>
+                    <button id="copyCurlBtn"
+                            type="button"
+                            class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-700 hover:bg-slate-600 text-white transition-colors">
+                      Copy cURL
+                    </button>
+                  </div>
+                </div>
+
+                <div class="rounded-xl bg-slate-950 border border-slate-800 p-4 overflow-x-auto json-scroll max-h-80">
+                  <pre id="jsonCodePre" class="font-mono text-xs leading-relaxed text-slate-200"></pre>
+                </div>
+              </div>
+
+            </div>
+
+          </div>
+
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- Clinical Footer -->
+  <footer class="bg-white border-t border-slate-200 py-4 mt-8">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
+      <p>Chest X-Ray Classification &amp; Lesion Segmentation Workbench • <code class="font-mono text-slate-700">POST /predict_xray</code></p>
+      <p class="text-slate-400">For research &amp; clinical model evaluation only. Not a standalone diagnostic device.</p>
+    </div>
+  </footer>
+
+  <!-- ======================================================================= -->
+  <!-- APPLICATION LOGIC                                                       -->
+  <!-- ======================================================================= -->
+  <script>
+    (function () {
+      'use strict';
+
+      // =======================================================================
+      // Configuration & Clinical Badge Styling
+      // =======================================================================
+      const API_ENDPOINT = 'https://suleman87-ovarian-fastapi-backend.hf.space/predict_xray';
+      const PNG_DATA_PREFIX = 'data:image/png;base64,';
+
+      const DIAGNOSIS_STYLES = {
+        Normal: {
+          label: 'Normal',
+          note: 'No COVID-19 pneumonia or pneumothorax opacities detected.',
+          badge: 'bg-emerald-50 border-emerald-200 text-emerald-800',
+          dot: 'bg-emerald-500'
+        },
+        'COVID-19': {
+          label: 'COVID-19',
+          note: 'Ground-glass / consolidative pulmonary opacities localized (Red overlay).',
+          badge: 'bg-rose-50 border-rose-200 text-rose-800',
+          dot: 'bg-rose-600'
+        },
+        Pneumothorax: {
+          label: 'Pneumothorax',
+          note: 'Pleural air space / collapsed lung margin localized (Cyan overlay).',
+          badge: 'bg-cyan-50 border-cyan-200 text-cyan-800',
+          dot: 'bg-cyan-500'
+        }
+      };
+
+      // =======================================================================
+      // Application State
+      // =======================================================================
+      const state = {
+        file: null,
+        localPreviewUrl: null,
+        isAnalyzing: false,
+        startTime: 0,
+        timerInterval: null,
+        latencySec: 0,
+        rawJson: null,
+        showFullBase64: false,
+        mixer: {
+          baseImg: null,
+          covidMaskImg: null,
+          ptxMaskImg: null,
+          showCovid: true,
+          showPtx: true,
+          covidOpacity: 0.75,
+          ptxOpacity: 0.75
+        }
+      };
+
+      // =======================================================================
+      // DOM References
+      // =======================================================================
+      const dom = {
+        fileInput: document.getElementById('fileInput'),
+        dropZone: document.getElementById('dropZone'),
+        previewContainer: document.getElementById('previewContainer'),
+        localPreviewImg: document.getElementById('localPreviewImg'),
+        metaFileName: document.getElementById('metaFileName'),
+        metaDimensions: document.getElementById('metaDimensions'),
+        metaFileSize: document.getElementById('metaFileSize'),
+        clearBtn: document.getElementById('clearBtn'),
+        analyzeBtn: document.getElementById('analyzeBtn'),
+        analyzeBtnText: document.getElementById('analyzeBtnText'),
+        scanOverlay: document.getElementById('scanOverlay'),
+        overlayTimerText: document.getElementById('overlayTimerText'),
+
+        // Telemetry & Errors
+        serverStatusDot: document.getElementById('serverStatusDot'),
+        telemetryIconWrap: document.getElementById('telemetryIconWrap'),
+        telemetryTitle: document.getElementById('telemetryTitle'),
+        telemetryDescription: document.getElementById('telemetryDescription'),
+        liveTimerBadge: document.getElementById('liveTimerBadge'),
+        coldStartProgressWrap: document.getElementById('coldStartProgressWrap'),
+        coldStartProgressBar: document.getElementById('coldStartProgressBar'),
+        coldStartStageText: document.getElementById('coldStartStageText'),
+        errorCard: document.getElementById('errorCard'),
+        errorCodeBadge: document.getElementById('errorCodeBadge'),
+        errorMessageText: document.getElementById('errorMessageText'),
+        retryBtn: document.getElementById('retryBtn'),
+
+        // Results Containers
+        emptyResultsState: document.getElementById('emptyResultsState'),
+        resultsWorkspace: document.getElementById('resultsWorkspace'),
+        latencyBadge: document.getElementById('latencyBadge'),
+        diagnosisBadge: document.getElementById('diagnosisBadge'),
+        diagnosisDot: document.getElementById('diagnosisDot'),
+        diagnosisLabel: document.getElementById('diagnosisLabel'),
+        diagnosisSubNote: document.getElementById('diagnosisSubNote'),
+        confidenceText: document.getElementById('confidenceText'),
+
+        // 3-Class Probability Bars
+        probNormalText: document.getElementById('probNormalText'),
+        probNormalBar: document.getElementById('probNormalBar'),
+        probCovidText: document.getElementById('probCovidText'),
+        probCovidBar: document.getElementById('probCovidBar'),
+        probPtxText: document.getElementById('probPtxText'),
+        probPtxBar: document.getElementById('probPtxBar'),
+
+        // Viewer Tabs & Images
+        downloadPrimaryOverlayBtn: document.getElementById('downloadPrimaryOverlayBtn'),
+        downloadPrimaryLabel: document.getElementById('downloadPrimaryLabel'),
+        overlayFallbackBanner: document.getElementById('overlayFallbackBanner'),
+        tab1OverlayImg: document.getElementById('tab1OverlayImg'),
+        tab1Tag: document.getElementById('tab1Tag'),
+
+        compareClaheImg: document.getElementById('compareClaheImg'),
+        compareOverlayImg: document.getElementById('compareOverlayImg'),
+        compareRightTitle: document.getElementById('compareRightTitle'),
+        compareRightKey: document.getElementById('compareRightKey'),
+        downloadClaheBtn: document.getElementById('downloadClaheBtn'),
+        downloadCompareRightBtn: document.getElementById('downloadCompareRightBtn'),
+
+        // Interactive Layer Mixer
+        mixerCanvas: document.getElementById('mixerCanvas'),
+        toggleCovidMask: document.getElementById('toggleCovidMask'),
+        sliderCovidMask: document.getElementById('sliderCovidMask'),
+        opacityCovidLabel: document.getElementById('opacityCovidLabel'),
+        togglePtxMask: document.getElementById('togglePtxMask'),
+        sliderPtxMask: document.getElementById('sliderPtxMask'),
+        opacityPtxLabel: document.getElementById('opacityPtxLabel'),
+        resetMixerBtn: document.getElementById('resetMixerBtn'),
+        exportMixerCanvasBtn: document.getElementById('exportMixerCanvasBtn'),
+
+        // All Masks Grid & JSON/cURL
+        gridOriginalImg: document.getElementById('gridOriginalImg'),
+        gridCombinedMaskImg: document.getElementById('gridCombinedMaskImg'),
+        gridCovidMaskImg: document.getElementById('gridCovidMaskImg'),
+        gridPtxMaskImg: document.getElementById('gridPtxMaskImg'),
+        toggleFullBase64Btn: document.getElementById('toggleFullBase64Btn'),
+        copyJsonBtn: document.getElementById('copyJsonBtn'),
+        copyCurlBtn: document.getElementById('copyCurlBtn'),
+        jsonCodePre: document.getElementById('jsonCodePre'),
+        toastContainer: document.getElementById('toastContainer')
+      };
+
+      // =======================================================================
+      // Helper Utilities
+      // =======================================================================
+      function formatBytes(bytes) {
+        if (!bytes) return '0 B';
+        const units = ['B', 'KB', 'MB', 'GB'];
+        const i = Math.floor(Math.log(bytes) / Math.log(1024));
+        return `${(bytes / Math.pow(1024, i)).toFixed(1)} ${units[i]}`;
+      }
+
+      /**
+       * Safely converts raw base64 PNG strings into valid Data URLs.
+       * Handles empty strings, whitespace, or already-prefixed strings gracefully.
+       */
+      function toPngDataUrl(rawBase64) {
+        if (!rawBase64 || typeof rawBase64 !== 'string') return '';
+        const trimmed = rawBase64.trim();
+        if (trimmed === '') return '';
+        return trimmed.startsWith('data:image/') ? trimmed : `${PNG_DATA_PREFIX}${trimmed}`;
+      }
+
+      function loadImageElement(src) {
+        return new Promise((resolve, reject) => {
+          if (!src) return resolve(null);
+          const img = new Image();
+          img.onload = () => resolve(img);
+          img.onerror = () => resolve(null);
+          img.src = src;
+        });
+      }
+
+      function showToast(message, variant = 'info') {
+        const toast = document.createElement('div');
+        const styles = {
+          info: 'bg-slate-900 text-white border-slate-700',
+          success: 'bg-emerald-900 text-white border-emerald-700',
+          error: 'bg-rose-900 text-white border-rose-700'
+        };
+        toast.className = `pointer-events-auto px-4 py-2.5 rounded-xl border text-xs font-medium shadow-lg transition-all duration-300 transform translate-y-2 opacity-0 ${styles[variant] || styles.info}`;
+        toast.textContent = message;
+        dom.toastContainer.appendChild(toast);
+
+        requestAnimationFrame(() => toast.classList.remove('translate-y-2', 'opacity-0'));
+        setTimeout(() => {
+          toast.classList.add('opacity-0', 'translate-y-2');
+          setTimeout(() => toast.remove(), 300);
+        }, 3200);
+      }
+
+      function copyToClipboard(text, successMessage) {
+        const textarea = document.createElement('textarea');
+        textarea.value = text;
+        textarea.style.position = 'fixed';
+        textarea.style.opacity = '0';
+        document.body.appendChild(textarea);
+        textarea.select();
+        try {
+          document.execCommand('copy');
+          showToast(successMessage, 'success');
+        } catch (_) {
+          showToast('Unable to copy to clipboard.', 'error');
+        }
+        document.body.removeChild(textarea);
+      }
+
+      function triggerDownload(dataUrl, filename) {
+        if (!dataUrl) {
+          showToast('No image data available to export.', 'error');
+          return;
+        }
+        const link = document.createElement('a');
+        link.href = dataUrl;
+        link.download = filename;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        showToast(`Exported ${filename}`, 'success');
+      }
+
+      // =======================================================================
+      // File Upload & Drag-and-Drop Handling
+      // =======================================================================
+      function handleFileSelected(file) {
+        if (!file) return;
+        const allowed = ['image/png', 'image/jpeg', 'image/jpg', 'image/webp', 'image/bmp'];
+        if (!allowed.includes(file.type)) {
+          showToast('Unsupported format. Please upload PNG, JPG, JPEG, WEBP, or BMP.', 'error');
+          return;
+        }
+
+        if (state.localPreviewUrl) {
+          URL.revokeObjectURL(state.localPreviewUrl);
+        }
+
+        const objectUrl = URL.createObjectURL(file);
+        const probe = new Image();
+        probe.onload = () => {
+          state.file = file;
+          state.localPreviewUrl = objectUrl;
+
+          dom.localPreviewImg.src = objectUrl;
+          dom.metaFileName.textContent = file.name;
+          dom.metaDimensions.textContent = `${probe.naturalWidth} × ${probe.naturalHeight}`;
+          dom.metaFileSize.textContent = formatBytes(file.size);
+
+          dom.dropZone.classList.add('hidden');
+          dom.previewContainer.classList.remove('hidden');
+          dom.clearBtn.classList.remove('hidden');
+          dom.analyzeBtn.disabled = false;
+          dom.errorCard.classList.add('hidden');
+        };
+        probe.src = objectUrl;
+      }
+
+      function resetUploader() {
+        if (state.isAnalyzing) return;
+        if (state.localPreviewUrl) {
+          URL.revokeObjectURL(state.localPreviewUrl);
+        }
+        state.file = null;
+        state.localPreviewUrl = null;
+        state.rawJson = null;
+
+        dom.fileInput.value = '';
+        dom.localPreviewImg.src = '';
+        dom.previewContainer.classList.add('hidden');
+        dom.clearBtn.classList.add('hidden');
+        dom.dropZone.classList.remove('hidden');
+        dom.analyzeBtn.disabled = true;
+        dom.errorCard.classList.add('hidden');
+        dom.resultsWorkspace.classList.add('hidden');
+        dom.emptyResultsState.classList.remove('hidden');
+      }
+
+      dom.dropZone.addEventListener('click', () => dom.fileInput.click());
+      dom.dropZone.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          dom.fileInput.click();
+        }
+      });
+
+      dom.fileInput.addEventListener('change', (e) => {
+        if (e.target.files?.[0]) handleFileSelected(e.target.files[0]);
+      });
+
+      ['dragenter', 'dragover'].forEach((evt) => {
+        dom.dropZone.addEventListener(evt, (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          dom.dropZone.classList.add('border-indigoMed-600', 'bg-indigoMed-50/40');
+        });
+      });
+
+      ['dragleave', 'drop'].forEach((evt) => {
+        dom.dropZone.addEventListener(evt, (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          dom.dropZone.classList.remove('border-indigoMed-600', 'bg-indigoMed-50/40');
+        });
+      });
+
+      dom.dropZone.addEventListener('drop', (e) => {
+        const f = e.dataTransfer?.files?.[0];
+        if (f) handleFileSelected(f);
+      });
+
+      dom.clearBtn.addEventListener('click', resetUploader);
+
+      // =======================================================================
+      // Live Stopwatch & Cold-Start Telemetry
+      // =======================================================================
+      function startInferenceTelemetry() {
+        state.isAnalyzing = true;
+        state.startTime = performance.now();
+
+        dom.analyzeBtn.disabled = true;
+        dom.clearBtn.disabled = true;
+        dom.analyzeBtnText.textContent = 'Analyzing Chest X-Ray...';
+        dom.scanOverlay.classList.remove('hidden');
+        dom.errorCard.classList.add('hidden');
+        dom.coldStartProgressWrap.classList.remove('hidden');
+
+        dom.telemetryIconWrap.className = 'w-8 h-8 rounded-xl bg-indigoMed-50 border border-indigoMed-200 text-indigoMed-700 flex items-center justify-center shrink-0 mt-0.5';
+        dom.telemetryTitle.textContent = 'Executing POST /predict_xray...';
+
+        state.timerInterval = setInterval(() => {
+          const elapsed = (performance.now() - state.startTime) / 1000;
+          const formatted = `${elapsed.toFixed(1)}s`;
+          dom.liveTimerBadge.textContent = formatted;
+          dom.overlayTimerText.textContent = `Elapsed: ${formatted}`;
+
+          if (elapsed < 4.5) {
+            const pct = Math.min(35, (elapsed / 4.5) * 35);
+            dom.coldStartProgressBar.style.width = `${pct}%`;
+            dom.coldStartStageText.textContent = 'Uploading radiograph & applying 256×256 CLAHE...';
+          } else if (elapsed < 50) {
+            const pct = Math.min(92, 35 + ((elapsed - 4.5) / 45.5) * 57);
+            dom.coldStartProgressBar.style.width = `${pct}%`;
+            dom.coldStartStageText.textContent = 'Hugging Face container waking up (typically 30–50s)...';
+          } else {
+            dom.coldStartProgressBar.style.width = '96%';
+            dom.coldStartStageText.textContent = 'Encoding segmentation masks & JSON payload...';
+          }
+        }, 100);
+      }
+
+      function stopInferenceTelemetry(success, elapsedSec) {
+        state.isAnalyzing = false;
+        clearInterval(state.timerInterval);
+        state.timerInterval = null;
+        state.latencySec = elapsedSec;
+
+        dom.analyzeBtn.disabled = false;
+        dom.clearBtn.disabled = false;
+        dom.analyzeBtnText.textContent = 'Run X-Ray Analysis';
+        dom.scanOverlay.classList.add('hidden');
+        dom.coldStartProgressWrap.classList.add('hidden');
+
+        if (success) {
+          dom.serverStatusDot.className = 'w-2 h-2 rounded-full bg-emerald-500';
+          dom.telemetryIconWrap.className = 'w-8 h-8 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 flex items-center justify-center shrink-0 mt-0.5';
+          dom.telemetryTitle.textContent = 'Inference Container Warm & Active';
+          dom.telemetryDescription.innerHTML = `Completed in <span class="font-mono font-semibold text-slate-900">${elapsedSec.toFixed(2)}s</span>. Subsequent scans on this shared container will run in 2–4s.`;
+        } else {
+          dom.serverStatusDot.className = 'w-2 h-2 rounded-full bg-rose-500';
+          dom.telemetryIconWrap.className = 'w-8 h-8 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 flex items-center justify-center shrink-0 mt-0.5';
+          dom.telemetryTitle.textContent = 'Endpoint Connection Interrupted';
+        }
+      }
+
+      // =======================================================================
+      // Execute POST /predict_xray Request
+      // =======================================================================
+      async function runXrayAnalysis() {
+        if (!state.file || state.isAnalyzing) return;
+        startInferenceTelemetry();
+
+        try {
+          const formData = new FormData();
+          formData.append('file', state.file, state.file.name);
+
+          const response = await fetch(API_ENDPOINT, {
+            method: 'POST',
+            body: formData
+          });
+
+          const elapsedSec = (performance.now() - state.startTime) / 1000;
+
+          if (!response.ok) {
+            let detail = `HTTP ${response.status} ${response.statusText}`;
+            try {
+              const errJson = await response.json();
+              if (errJson.detail) {
+                detail += ` — ${typeof errJson.detail === 'string' ? errJson.detail : JSON.stringify(errJson.detail)}`;
+              }
+            } catch (_) {}
+            const err = new Error(detail);
+            err.status = response.status;
+            throw err;
+          }
+
+          const data = await response.json();
+
+          if (typeof data.diagnosis === 'undefined' || typeof data.original_b64 === 'undefined') {
+            throw new Error('Unexpected response payload: missing required "diagnosis" or "original_b64" fields.');
+          }
+
+          stopInferenceTelemetry(true, elapsedSec);
+          state.rawJson = data;
+
+          await renderDiagnosticResults(data, elapsedSec);
+          showToast('Chest X-ray analysis completed successfully.', 'success');
+
+        } catch (err) {
+          const elapsedSec = (performance.now() - state.startTime) / 1000;
+          stopInferenceTelemetry(false, elapsedSec);
+
+          dom.errorCodeBadge.textContent = err.status ? `HTTP ${err.status}` : 'NETWORK / CORS';
+          let msg = err.message || 'Network error while communicating with FastAPI server.';
+          if (err.name === 'TypeError' && msg.includes('Failed to fetch')) {
+            msg = 'Network or CORS error reaching Hugging Face Space. If the container is still booting from cold-start, wait 10–15 seconds and click Retry Request.';
+          }
+          dom.errorMessageText.textContent = msg;
+          dom.errorCard.classList.remove('hidden');
+          showToast('X-ray analysis failed. See error details.', 'error');
+        }
+      }
+
+      dom.analyzeBtn.addEventListener('click', runXrayAnalysis);
+      dom.retryBtn.addEventListener('click', runXrayAnalysis);
+
+      // =======================================================================
+      // Render Classification Verdict, Probabilities & 4-Tab Viewer
+      // =======================================================================
+      async function renderDiagnosticResults(data, elapsedSec) {
+        dom.emptyResultsState.classList.add('hidden');
+        dom.resultsWorkspace.classList.remove('hidden');
+
+        // 1. Diagnosis Badge & Confidence
+        const style = DIAGNOSIS_STYLES[data.diagnosis] || {
+          label: data.diagnosis,
+          note: 'Thoracic classification complete.',
+          badge: 'bg-indigoMed-50 border-indigoMed-200 text-indigoMed-800',
+          dot: 'bg-indigoMed-600'
+        };
+
+        dom.latencyBadge.textContent = `Latency: ${elapsedSec.toFixed(2)}s`;
+        dom.diagnosisBadge.className = `inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-sm sm:text-base font-bold border ${style.badge}`;
+        dom.diagnosisDot.className = `w-2.5 h-2.5 rounded-full ${style.dot}`;
+        dom.diagnosisLabel.textContent = style.label;
+        dom.diagnosisSubNote.textContent = style.note;
+
+        const confVal = Number(data.confidence) || 0;
+        dom.confidenceText.textContent = `${confVal.toFixed(2)}%`;
+
+        // 2. 3-Class Horizontal Probability Breakdown Bars
+        const normProb = Math.max(0, Math.min(100, Number(data.normal_probability) || 0));
+        const covidProb = Math.max(0, Math.min(100, Number(data.covid19_probability) || 0));
+        const ptxProb = Math.max(0, Math.min(100, Number(data.pneumothorax_probability) || 0));
+
+        dom.probNormalText.textContent = `${normProb.toFixed(2)}%`;
+        dom.probNormalBar.style.width = `${normProb}%`;
+
+        dom.probCovidText.textContent = `${covidProb.toFixed(2)}%`;
+        dom.probCovidBar.style.width = `${covidProb}%`;
+
+        dom.probPtxText.textContent = `${ptxProb.toFixed(2)}%`;
+        dom.probPtxBar.style.width = `${ptxProb}%`;
+
+        // 3. Convert Raw Base64 PNGs to Data URLs
+        const originalUrl = toPngDataUrl(data.original_b64);
+        const overlayUrl = toPngDataUrl(data.overlay_base64);
+        const combinedMaskUrl = toPngDataUrl(data.mask_b64);
+        const covidMaskUrl = toPngDataUrl(data.covid19_mask_b64);
+        const ptxMaskUrl = toPngDataUrl(data.pneumothorax_mask_b64);
+
+        const hasOverlay = Boolean(overlayUrl);
+
+        // Tab 1: Combined Overlay with graceful fallback to original_b64
+        if (hasOverlay) {
+          dom.overlayFallbackBanner.classList.add('hidden');
+          dom.tab1OverlayImg.src = overlayUrl;
+          dom.tab1Tag.textContent = 'overlay_base64 (256×256)';
+          dom.downloadPrimaryLabel.textContent = 'Download Overlay PNG';
+        } else {
+          dom.overlayFallbackBanner.classList.remove('hidden');
+          dom.tab1OverlayImg.src = originalUrl;
+          dom.tab1Tag.textContent = 'original_b64 CLAHE (256×256)';
+          dom.downloadPrimaryLabel.textContent = 'Download CLAHE PNG';
+        }
+
+        // Tab 2: CLAHE vs. Overlay Comparison
+        dom.compareClaheImg.src = originalUrl;
+        if (hasOverlay) {
+          dom.compareOverlayImg.src = overlayUrl;
+          dom.compareRightTitle.textContent = 'Color-Coded Lesion Overlay';
+          dom.compareRightKey.textContent = 'overlay_base64';
+        } else if (combinedMaskUrl) {
+          dom.compareOverlayImg.src = combinedMaskUrl;
+          dom.compareRightTitle.textContent = 'Combined Segmentation Mask';
+          dom.compareRightKey.textContent = 'mask_b64';
+        } else {
+          dom.compareOverlayImg.src = originalUrl;
+          dom.compareRightTitle.textContent = 'No Lesion Overlay (Normal)';
+          dom.compareRightKey.textContent = 'original_b64';
+        }
+
+        // Tab 3: Preload images for HTML5 Canvas Interactive Layer Mixer
+        const [baseImgObj, covidImgObj, ptxImgObj] = await Promise.all([
+          loadImageElement(originalUrl),
+          loadImageElement(covidMaskUrl),
+          loadImageElement(ptxMaskUrl)
+        ]);
+
+        state.mixer.baseImg = baseImgObj;
+        state.mixer.covidMaskImg = covidImgObj;
+        state.mixer.ptxMaskImg = ptxImgObj;
+        resetMixerControls();
+
+        // Tab 4: All Masks 4-Card Grid
+        dom.gridOriginalImg.src = originalUrl;
+        dom.gridCombinedMaskImg.src = combinedMaskUrl || originalUrl;
+        dom.gridCovidMaskImg.src = covidMaskUrl || originalUrl;
+        dom.gridPtxMaskImg.src = ptxMaskUrl || originalUrl;
+
+        // Render JSON Inspector
+        renderJsonCode();
+      }
+
+      // =======================================================================
+      // Tab 3: HTML5 Canvas Interactive Layer Mixer (Red = COVID-19, Cyan = PTX)
+      // =======================================================================
+      function createTintedMaskCanvas(maskImg, r, g, b, width, height) {
+        const off = document.createElement('canvas');
+        off.width = width;
+        off.height = height;
+        const ctx = off.getContext('2d');
+        ctx.drawImage(maskImg, 0, 0, width, height);
+
+        const imgData = ctx.getImageData(0, 0, width, height);
+        const px = imgData.data;
+
+        for (let i = 0; i < px.length; i += 4) {
+          // Luminance determines mask activation intensity
+          const lum = (px[i] + px[i + 1] + px[i + 2]) / 3;
+          const alphaNorm = (lum / 255) * (px[i + 3] / 255);
+          if (alphaNorm > 0.08) {
+            px[i] = r;
+            px[i + 1] = g;
+            px[i + 2] = b;
+            px[i + 3] = Math.round(alphaNorm * 255);
+          } else {
+            px[i + 3] = 0;
+          }
+        }
+
+        ctx.putImageData(imgData, 0, 0);
+        return off;
+      }
+
+      function redrawMixerCanvas() {
+        const base = state.mixer.baseImg;
+        if (!base) return;
+
+        const canvas = dom.mixerCanvas;
+        const ctx = canvas.getContext('2d');
+        const w = base.naturalWidth || 256;
+        const h = base.naturalHeight || 256;
+
+        canvas.width = w;
+        canvas.height = h;
+
+        ctx.clearRect(0, 0, w, h);
+        ctx.globalAlpha = 1.0;
+        ctx.drawImage(base, 0, 0, w, h);
+
+        // Layer 1: COVID-19 Mask in Crimson Red (#EF4444 -> 239, 68, 68)
+        if (state.mixer.showCovid && state.mixer.covidMaskImg && state.mixer.covidOpacity > 0) {
+          const redLayer = createTintedMaskCanvas(state.mixer.covidMaskImg, 239, 68, 68, w, h);
+          ctx.save();
+          ctx.globalAlpha = state.mixer.covidOpacity;
+          ctx.drawImage(redLayer, 0, 0, w, h);
+          ctx.restore();
+        }
+
+        // Layer 2: Pneumothorax Mask in Cyan (#06B6D4 -> 6, 182, 212)
+        if (state.mixer.showPtx && state.mixer.ptxMaskImg && state.mixer.ptxOpacity > 0) {
+          const cyanLayer = createTintedMaskCanvas(state.mixer.ptxMaskImg, 6, 182, 212, w, h);
+          ctx.save();
+          ctx.globalAlpha = state.mixer.ptxOpacity;
+          ctx.drawImage(cyanLayer, 0, 0, w, h);
+          ctx.restore();
+        }
+      }
+
+      function resetMixerControls() {
+        state.mixer.showCovid = true;
+        state.mixer.showPtx = true;
+        state.mixer.covidOpacity = 0.75;
+        state.mixer.ptxOpacity = 0.75;
+
+        dom.toggleCovidMask.checked = true;
+        dom.sliderCovidMask.value = 75;
+        dom.opacityCovidLabel.textContent = '75%';
+
+        dom.togglePtxMask.checked = true;
+        dom.sliderPtxMask.value = 75;
+        dom.opacityPtxLabel.textContent = '75%';
+
+        redrawMixerCanvas();
+      }
+
+      dom.toggleCovidMask.addEventListener('change', () => {
+        state.mixer.showCovid = dom.toggleCovidMask.checked;
+        dom.opacityCovidLabel.textContent = state.mixer.showCovid
+          ? `${Math.round(state.mixer.covidOpacity * 100)}%`
+          : 'OFF';
+        redrawMixerCanvas();
+      });
+
+      dom.sliderCovidMask.addEventListener('input', () => {
+        const val = Number(dom.sliderCovidMask.value);
+        state.mixer.covidOpacity = val / 100;
+        if (!dom.toggleCovidMask.checked && val > 0) {
+          dom.toggleCovidMask.checked = true;
+          state.mixer.showCovid = true;
+        }
+        dom.opacityCovidLabel.textContent = dom.toggleCovidMask.checked ? `${val}%` : 'OFF';
+        redrawMixerCanvas();
+      });
+
+      dom.togglePtxMask.addEventListener('change', () => {
+        state.mixer.showPtx = dom.togglePtxMask.checked;
+        dom.opacityPtxLabel.textContent = state.mixer.showPtx
+          ? `${Math.round(state.mixer.ptxOpacity * 100)}%`
+          : 'OFF';
+        redrawMixerCanvas();
+      });
+
+      dom.sliderPtxMask.addEventListener('input', () => {
+        const val = Number(dom.sliderPtxMask.value);
+        state.mixer.ptxOpacity = val / 100;
+        if (!dom.togglePtxMask.checked && val > 0) {
+          dom.togglePtxMask.checked = true;
+          state.mixer.showPtx = true;
+        }
+        dom.opacityPtxLabel.textContent = dom.togglePtxMask.checked ? `${val}%` : 'OFF';
+        redrawMixerCanvas();
+      });
+
+      dom.resetMixerBtn.addEventListener('click', resetMixerControls);
+
+      dom.exportMixerCanvasBtn.addEventListener('click', () => {
+        if (!state.rawJson) return;
+        const baseName = state.file ? state.file.name.replace(/\.[^/.]+$/, '') : 'chest_xray';
+        const dataUrl = dom.mixerCanvas.toDataURL('image/png');
+        triggerDownload(dataUrl, `${baseName}_custom_composite.png`);
+      });
+
+      // =======================================================================
+      // Tab 4: Syntax-Highlighted JSON & cURL Inspector
+      // =======================================================================
+      function formatJsonForDisplay(data, includeFullB64) {
+        const out = {};
+        for (const [k, v] of Object.entries(data)) {
+          if (typeof v === 'string' && !includeFullB64 && v.length > 80) {
+            out[k] = `${v.slice(0, 36)}...[truncated ${v.length} chars]`;
+          } else {
+            out[k] = v;
+          }
+        }
+        return out;
+      }
+
+      function syntaxHighlightJson(jsonStr) {
+        const escaped = jsonStr
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;');
+
+        return escaped.replace(
+          /("(\\u[a-zA-Z0-9]{4}|\\[^u]|[^\\"])*"(\s*:)?|\b(true|false|null)\b|-?\d+(?:\.\d*)?(?:[eE][+\-]?\d+)?)/g,
+          (match) => {
+            let cls = 'text-amber-300';
+            if (/^"/.test(match)) {
+              cls = /:$/.test(match) ? 'text-cyan-300 font-semibold' : 'text-emerald-300';
+            } else if (/true|false/.test(match)) {
+              cls = 'text-indigo-300 font-semibold';
+            } else if (/null/.test(match)) {
+              cls = 'text-rose-400';
+            }
+            return `<span class="${cls}">${match}</span>`;
+          }
+        );
+      }
+
+      function renderJsonCode() {
+        if (!state.rawJson) return;
+        const obj = formatJsonForDisplay(state.rawJson, state.showFullBase64);
+        const pretty = JSON.stringify(obj, null, 2);
+        dom.jsonCodePre.innerHTML = syntaxHighlightJson(pretty);
+      }
+
+      dom.toggleFullBase64Btn.addEventListener('click', () => {
+        state.showFullBase64 = !state.showFullBase64;
+        dom.toggleFullBase64Btn.textContent = state.showFullBase64
+          ? 'Truncate Base64 Strings'
+          : 'Show Full Base64 Strings';
+        renderJsonCode();
+      });
+
+      dom.copyJsonBtn.addEventListener('click', () => {
+        if (!state.rawJson) return;
+        const obj = formatJsonForDisplay(state.rawJson, state.showFullBase64);
+        copyToClipboard(JSON.stringify(obj, null, 2), 'JSON payload copied to clipboard.');
+      });
+
+      dom.copyCurlBtn.addEventListener('click', () => {
+        const fname = state.file ? state.file.name : 'chest_xray.png';
+        const curl = `curl -X POST "${API_ENDPOINT}" \\\n  -H "accept: application/json" \\\n  -H "Content-Type: multipart/form-data" \\\n  -F "file=@${fname}"`;
+        copyToClipboard(curl, 'cURL command copied to clipboard.');
+      });
+
+      // =======================================================================
+      // Download Buttons & Tab Navigation
+      // =======================================================================
+      dom.downloadPrimaryOverlayBtn.addEventListener('click', () => {
+        if (!state.rawJson) return;
+        const baseName = state.file ? state.file.name.replace(/\.[^/.]+$/, '') : 'chest_xray';
+        const overlayUrl = toPngDataUrl(state.rawJson.overlay_base64);
+        const originalUrl = toPngDataUrl(state.rawJson.original_b64);
+        if (overlayUrl) {
+          triggerDownload(overlayUrl, `${baseName}_${state.rawJson.diagnosis}_overlay.png`);
+        } else {
+          triggerDownload(originalUrl, `${baseName}_${state.rawJson.diagnosis}_clahe256.png`);
+        }
+      });
+
+      dom.downloadClaheBtn.addEventListener('click', () => {
+        if (!state.rawJson) return;
+        const baseName = state.file ? state.file.name.replace(/\.[^/.]+$/, '') : 'chest_xray';
+        triggerDownload(toPngDataUrl(state.rawJson.original_b64), `${baseName}_clahe_256x256.png`);
+      });
+
+      dom.downloadCompareRightBtn.addEventListener('click', () => {
+        if (!state.rawJson) return;
+        const baseName = state.file ? state.file.name.replace(/\.[^/.]+$/, '') : 'chest_xray';
+        triggerDownload(dom.compareOverlayImg.src, `${baseName}_${state.rawJson.diagnosis}_overlay.png`);
+      });
+
+      document.querySelectorAll('.grid-export-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          if (!state.rawJson) return;
+          const key = btn.dataset.exportKey;
+          const dataUrl = toPngDataUrl(state.rawJson[key]);
+          const baseName = state.file ? state.file.name.replace(/\.[^/.]+$/, '') : 'chest_xray';
+          triggerDownload(dataUrl, `${baseName}_${key}.png`);
+        });
+      });
+
+      document.querySelectorAll('.viewer-tab').forEach((tabBtn) => {
+        tabBtn.addEventListener('click', () => {
+          const target = tabBtn.dataset.tab;
+
+          document.querySelectorAll('.viewer-tab').forEach((btn) => {
+            btn.className = 'viewer-tab px-3.5 py-2.5 text-xs font-medium rounded-t-xl border-b-2 border-transparent text-slate-600 hover:text-slate-900 whitespace-nowrap transition-colors';
+          });
+          tabBtn.className = 'viewer-tab px-3.5 py-2.5 text-xs font-semibold rounded-t-xl border-b-2 border-indigoMed-800 text-indigoMed-900 bg-white whitespace-nowrap transition-colors';
+
+          document.querySelectorAll('.viewer-panel').forEach((panel) => panel.classList.add('hidden'));
+          const activePanel = document.getElementById(`tabPanel-${target}`);
+          if (activePanel) activePanel.classList.remove('hidden');
+        });
+      });
+    })();
+  </script>
+</body>
+</html>

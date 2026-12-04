@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HMS Sign In &amp; Registration</title>
+  <link rel="stylesheet" href="/ai/hms_theme.css" />
+</head>
+<body class="bg-slate-50 text-slate-900 font-sans antialiased min-h-screen flex flex-col">
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+    <div class="max-w-4xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl bg-tealmed-700 text-white flex items-center justify-center font-bold text-sm">H</div>
+        <div>
+          <h1 class="text-base font-bold text-slate-900">Hospital Management System</h1>
+          <p class="text-xs text-slate-500">Role-Based Access Control • Patient / Doctor / Admin</p>
+        </div>
+      </div>
+      <a href="/" class="text-xs font-semibold text-slate-600 hover:text-slate-900 px-3 py-1.5 rounded-lg border border-slate-200 bg-white">Portal Home</a>
+    </div>
+  </header>
+
+  <main class="flex-1 max-w-md w-full mx-auto px-4 py-8 space-y-5">
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+      <!-- Tabs -->
+      <div class="grid grid-cols-2 border-b border-slate-200 bg-slate-50">
+        <button id="tabLoginBtn" type="button" class="py-3 text-xs font-bold text-tealmed-800 bg-white border-b-2 border-tealmed-700">
+          Sign In
+        </button>
+        <button id="tabRegisterBtn" type="button" class="py-3 text-xs font-semibold text-slate-600 hover:text-slate-900 border-b-2 border-transparent">
+          Patient Registration
+        </button>
+      </div>
+
+      <!-- Sign In Form -->
+      <form id="loginForm" class="p-6 space-y-4">
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1" for="loginEmail">Email Address</label>
+          <input id="loginEmail" type="email" required placeholder="doctor@hms.local"
+                 class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white focus:outline-none focus:border-tealmed-600" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1" for="loginPassword">Password</label>
+          <input id="loginPassword" type="password" required placeholder="••••••••"
+                 class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white focus:outline-none focus:border-tealmed-600" />
+        </div>
+        <div id="loginError" class="hidden p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-800"></div>
+        <button type="submit" class="w-full py-2.5 px-4 rounded-xl bg-tealmed-700 hover:bg-tealmed-800 text-white text-sm font-semibold">
+          Sign In
+        </button>
+
+        <!-- Viva / Demo Quick-Fill Credentials -->
+        <div class="pt-3 border-t border-slate-100 space-y-2">
+          <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Demo Accounts (FYP Viva)</p>
+          <div class="grid grid-cols-3 gap-2">
+            <button type="button" data-demo-email="admin@hms.local" data-demo-pass="Admin123!"
+                    class="demo-fill-btn px-2 py-1.5 rounded-lg border border-indigoMed-200 bg-indigoMed-50 text-indigoMed-800 text-xs font-semibold hover:bg-indigoMed-100">
+              Admin
+            </button>
+            <button type="button" data-demo-email="dr.gyne@hms.local" data-demo-pass="Doctor123!"
+                    class="demo-fill-btn px-2 py-1.5 rounded-lg border border-tealmed-200 bg-tealmed-50 text-tealmed-800 text-xs font-semibold hover:bg-tealmed-100">
+              Doctor
+            </button>
+            <button type="button" data-demo-email="patient@hms.local" data-demo-pass="Patient123!"
+                    class="demo-fill-btn px-2 py-1.5 rounded-lg border border-cobalt-200 bg-cobalt-50 text-cobalt-800 text-xs font-semibold hover:bg-cobalt-100">
+              Patient
+            </button>
+          </div>
+        </div>
+      </form>
+
+      <!-- Patient Register Form -->
+      <form id="registerForm" class="hidden p-6 space-y-4">
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1" for="regName">Full Name</label>
+          <input id="regName" type="text" required placeholder="Fatima Zahra"
+                 class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white focus:outline-none focus:border-tealmed-600" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1" for="regEmail">Email Address</label>
+          <input id="regEmail" type="email" required placeholder="fatima@example.com"
+                 class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white focus:outline-none focus:border-tealmed-600" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1" for="regPassword">Password (min 6 chars)</label>
+          <input id="regPassword" type="password" required minlength="6" placeholder="••••••••"
+                 class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white focus:outline-none focus:border-tealmed-600" />
+        </div>
+        <div id="regError" class="hidden p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-800"></div>
+        <button type="submit" class="w-full py-2.5 px-4 rounded-xl bg-cobalt-700 hover:bg-cobalt-800 text-white text-sm font-semibold">
+          Create Patient Account
+        </button>
+      </form>
+    </div>
+
+    <div id="patientNotice" class="hidden bg-emerald-50 border border-emerald-200 rounded-2xl p-4 text-xs text-emerald-900 space-y-2">
+      <p class="font-bold">Signed in as Patient</p>
+      <p>Patient booking, scan upload, and report viewing are served via the Flutter Patient Portal (<code class="font-mono">patient/</code>). Your session cookie &amp; Bearer token are active.</p>
+      <div class="flex items-center gap-2 pt-1">
+        <a href="/reports/preview" class="px-3 py-1.5 rounded-lg bg-emerald-700 text-white font-semibold hover:bg-emerald-800">Report Preview</a>
+        <button id="patientSignOutBtn" type="button" class="px-3 py-1.5 rounded-lg border border-emerald-300 bg-white text-emerald-800 font-semibold">Sign Out</button>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    (function () {
+      const tabLoginBtn = document.getElementById('tabLoginBtn');
+      const tabRegisterBtn = document.getElementById('tabRegisterBtn');
+      const loginForm = document.getElementById('loginForm');
+      const registerForm = document.getElementById('registerForm');
+      const loginError = document.getElementById('loginError');
+      const regError = document.getElementById('regError');
+      const patientNotice = document.getElementById('patientNotice');
+
+      function switchTab(mode) {
+        if (mode === 'login') {
+          loginForm.classList.remove('hidden');
+          registerForm.classList.add('hidden');
+          tabLoginBtn.className = 'py-3 text-xs font-bold text-tealmed-800 bg-white border-b-2 border-tealmed-700';
+          tabRegisterBtn.className = 'py-3 text-xs font-semibold text-slate-600 hover:text-slate-900 border-b-2 border-transparent';
+        } else {
+          loginForm.classList.add('hidden');
+          registerForm.classList.remove('hidden');
+          tabRegisterBtn.className = 'py-3 text-xs font-bold text-cobalt-800 bg-white border-b-2 border-cobalt-700';
+          tabLoginBtn.className = 'py-3 text-xs font-semibold text-slate-600 hover:text-slate-900 border-b-2 border-transparent';
+        }
+      }
+
+      tabLoginBtn.addEventListener('click', () => switchTab('login'));
+      tabRegisterBtn.addEventListener('click', () => switchTab('register'));
+
+      document.querySelectorAll('.demo-fill-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          document.getElementById('loginEmail').value = btn.dataset.demoEmail;
+          document.getElementById('loginPassword').value = btn.dataset.demoPass;
+        });
+      });
+
+      function redirectByRole(user) {
+        localStorage.setItem('hms_user', JSON.stringify(user));
+        if (user.role === 'admin') window.location.href = '/admin/';
+        else if (user.role === 'doctor') window.location.href = '/doctor/';
+        else patientNotice.classList.remove('hidden');
+      }
+
+      loginForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        loginError.classList.add('hidden');
+        const email = document.getElementById('loginEmail').value;
+        const password = document.getElementById('loginPassword').value;
+        const res = await fetch('/api/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email, password })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          loginError.textContent = data.detail || 'Sign in failed.';
+          loginError.classList.remove('hidden');
+          return;
+        }
+        redirectByRole(data.user);
+      });
+
+      registerForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        regError.classList.add('hidden');
+        const full_name = document.getElementById('regName').value;
+        const email = document.getElementById('regEmail').value;
+        const password = document.getElementById('regPassword').value;
+        const res = await fetch('/api/auth/register', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ full_name, email, password })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          regError.textContent = data.detail || 'Registration failed.';
+          regError.classList.remove('hidden');
+          return;
+        }
+        redirectByRole(data.user);
+      });
+
+      document.getElementById('patientSignOutBtn').addEventListener('click', async () => {
+        await fetch('/api/auth/logout', { method: 'POST' });
+        localStorage.removeItem('hms_user');
+        patientNotice.classList.add('hidden');
+      });
+    })();
+  </script>
+</body>
+</html>
