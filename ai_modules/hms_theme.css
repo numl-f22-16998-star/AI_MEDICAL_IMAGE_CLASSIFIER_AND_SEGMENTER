@@ -527,3 +527,10 @@ input[type="range"].clinical-slider::-webkit-slider-thumb { -webkit-appearance: 
 @media (min-width: 1024px) { .lg\:text-lg { font-size: 1.125rem; line-height: 1.75rem; } }
 @media (min-width: 1280px) { .xl\:flex { display: flex; } }
 .max-w-3xl { max-width: 48rem; }
+
+.max-w-5xl { max-width: 64rem; }
+@media (min-width: 640px) { .sm\:col-span-2 { grid-column: span 2 / span 2; } .sm\:col-span-6 { grid-column: span 6 / span 6; } }
+@media (min-width: 768px) { .md\:col-span-2 { grid-column: span 2 / span 2; } }
+
+.whitespace-pre-wrap { white-space: pre-wrap; }
+.pb-6 { padding-bottom: 1.5rem; }

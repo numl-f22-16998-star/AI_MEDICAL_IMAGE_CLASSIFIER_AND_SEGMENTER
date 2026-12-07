@@ -246,38 +246,90 @@ def test_full_clinical_flow_per_module(
     pre_report = client.get(f"/reports/api/by-appointment/{appt_id}", headers={"Authorization": f"Bearer {p_tok}"})
     assert pre_report.status_code == 409
 
-    # 6. Assigned doctor confirms or amends AI findings
+    # 6. Assigned doctor confirms or amends with structured clinical report fields
+    findings_text = f"Detailed radiological/clinical observation for {module_type}."
+    followup_text = "Follow up in 4 weeks with specialist review."
     signoff = client.patch(
         f"/ai/runs/{run['id']}/signoff",
         headers={"Authorization": f"Bearer {d_tok}"},
-        json={"action": signoff_action, "final_diagnosis": final_diag, "doctor_notes": doctor_notes},
+        json={
+            "action": signoff_action,
+            "diagnosis_category": "Abnormal — Specific Condition",
+            "final_diagnosis": final_diag,
+            "clinical_findings": findings_text,
+            "doctor_notes": doctor_notes,
+            "recommended_followup": followup_text,
+        },
     )
     assert signoff.status_code == 200
-    assert signoff.json()["run"]["signoff_status"] == ("confirmed" if signoff_action == "confirm" else "amended")
-    assert signoff.json()["run"]["final_diagnosis"] == final_diag
-    assert signoff.json()["appointment_status"] == "signed_off"
+    s_data = signoff.json()
+    assert s_data["run"]["signoff_status"] == ("confirmed" if signoff_action == "confirm" else "amended")
+    assert s_data["run"]["final_diagnosis"] == final_diag
+    assert s_data["run"]["clinical_findings"] == findings_text
+    assert s_data["run"]["recommended_followup"] == followup_text
+    assert s_data["appointment_status"] == "signed_off"
 
-    # 7. Patient views JSON report & printable HTML report with disclaimer
+    # Doctor workbench still retains raw AI decision-support outputs
+    d_runs = client.get(f"/ai/runs/by-appointment/{appt_id}", headers={"Authorization": f"Bearer {d_tok}"}).json()["runs"]
+    assert d_runs[0]["ai_confidence"] == conf_pct
+    assert d_runs[0]["overlay_b64"] == png_data_url
+
+    # 7. Patient views official medical report (NO raw AI confidence/telemetry exposed)
     rep_json = client.get(f"/reports/api/by-appointment/{appt_id}", headers={"Authorization": f"Bearer {p_tok}"})
     assert rep_json.status_code == 200
     rep = rep_json.json()["report"]
     assert rep["patient"]["id"] == p_id
-    assert rep["ai_results"]["ai_diagnosis"] == populated_mock["diagnosis"]
-    assert rep["ai_results"]["overlay_b64"] == png_data_url
-    assert rep["doctor_signoff"]["final_diagnosis"] == final_diag
-    assert "MEDICAL DISCLAIMER" in rep["medical_disclaimer"]
+    assert "ai_results" not in rep
+    cr = rep["clinical_report"]
+    assert cr["diagnosis_category"] == "Abnormal — Specific Condition"
+    assert cr["final_diagnosis"] == final_diag
+    assert cr["clinical_findings"] == findings_text
+    assert cr["doctor_remarks"] == doctor_notes
+    assert cr["recommended_followup"] == followup_text
+    assert cr["medical_image_b64"] == png_data_url
+    assert "MEDICAL VERIFICATION NOTICE" in rep["medical_disclaimer"]
+    assert cr["verification_status"] == "Verified & Signed by Attending Physician"
+    assert "signoff_status" not in cr
 
     rep_html = client.get(f"/reports/appointment/{appt_id}", headers={"Authorization": f"Bearer {p_tok}"})
     assert rep_html.status_code == 200
     assert "window.print()" in rep_html.text
+    assert "Download PDF" in rep_html.text
     assert final_diag in rep_html.text
+    assert findings_text in rep_html.text
     assert doctor_notes in rep_html.text
-    assert "Medical Disclaimer" in rep_html.text
+    assert followup_text in rep_html.text
+    assert "Medical verification" in rep_html.text
+    page_lower = rep_html.text.lower()
+    for banned in ("huggingface", "softmax", "confirm ai", "hf.space", f"{conf_pct}"):
+        assert banned not in page_lower
 
-    # Patient can download finalized report; Admin cannot view clinical report (403)
-    rep_dl = client.get(f"/reports/appointment/{appt_id}/download", headers={"Authorization": f"Bearer {p_tok}"})
-    assert rep_dl.status_code == 200
-    assert "attachment;" in rep_dl.headers.get("content-disposition", "")
+    # Patient downloads a real PDF (both /download and /pdf aliases); Admin cannot view the clinical report (403)
+    from pypdf import PdfReader
+    import io as _io
+
+    for suffix in ("download", "pdf"):
+        rep_dl = client.get(f"/reports/appointment/{appt_id}/{suffix}", headers={"Authorization": f"Bearer {p_tok}"})
+        assert rep_dl.status_code == 200
+        assert rep_dl.headers.get("content-type", "").startswith("application/pdf")
+        disposition = rep_dl.headers.get("content-disposition", "")
+        assert "attachment;" in disposition
+        assert "Medical_Report_" in disposition
+        assert disposition.endswith('.pdf"')
+        assert rep_dl.content.startswith(b"%PDF-")
+        pdf_text = "\n".join((page.extract_text() or "") for page in PdfReader(_io.BytesIO(rep_dl.content)).pages)
+        pdf_norm = " ".join(pdf_text.split())
+        assert final_diag in pdf_norm
+        assert findings_text in pdf_norm
+        assert doctor_notes in pdf_norm
+        assert followup_text in pdf_norm
+        assert "MEDICAL VERIFICATION NOTICE" in pdf_norm
+        assert "Verified & Signed by Attending Physician" in pdf_norm
+        assert "<b>" not in pdf_norm
+        assert "&amp;" not in pdf_norm
+        pdf_lower = pdf_norm.lower()
+        for banned in ("huggingface", "softmax", "confirm ai", "hf.space", f"{conf_pct}"):
+            assert banned not in pdf_lower
     assert client.get(f"/reports/api/by-appointment/{appt_id}", headers={"Authorization": f"Bearer {a_tok}"}).status_code == 403
 
 

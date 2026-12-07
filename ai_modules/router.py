@@ -69,8 +69,12 @@ class SaveRunRequest(BaseModel):
 
 class SignOffRequest(BaseModel):
     action: str  # "confirm" | "amend"
+    diagnosis_category: Optional[str] = None
     final_diagnosis: Optional[str] = None
+    clinical_findings: Optional[str] = None
     doctor_notes: Optional[str] = None
+    doctor_remarks: Optional[str] = None
+    recommended_followup: Optional[str] = None
 
 
 def _validate_image_bytes(raw_bytes: bytes, filename: str) -> None:
@@ -120,8 +124,11 @@ def _serialize_run(run: AIAnalysisRun, db: Session) -> dict:
         "doctor_id": run.doctor_id,
         "doctor_name": doctor.full_name if doctor else None,
         "signoff_status": run.signoff_status,
+        "diagnosis_category": run.diagnosis_category,
         "final_diagnosis": run.final_diagnosis,
+        "clinical_findings": run.clinical_findings,
         "doctor_notes": run.doctor_notes,
+        "recommended_followup": run.recommended_followup,
         "signed_off_at": run.signed_off_at.isoformat() if run.signed_off_at else None,
         "created_at": run.created_at.isoformat() if run.created_at else None,
     }
@@ -203,19 +210,26 @@ def signoff_ai_run(
         if (payload.final_diagnosis and payload.final_diagnosis.strip())
         else run.ai_diagnosis
     )
-    notes = payload.doctor_notes.strip() if payload.doctor_notes else None
+    diag_category = payload.diagnosis_category.strip() if payload.diagnosis_category and payload.diagnosis_category.strip() else None
+    findings = payload.clinical_findings.strip() if payload.clinical_findings and payload.clinical_findings.strip() else None
+    remarks_raw = payload.doctor_remarks if payload.doctor_remarks is not None else payload.doctor_notes
+    notes = remarks_raw.strip() if remarks_raw and remarks_raw.strip() else None
+    followup = payload.recommended_followup.strip() if payload.recommended_followup and payload.recommended_followup.strip() else None
     signoff_state = "confirmed" if action == "confirm" else "amended"
 
     run.doctor_id = current_doctor.id
     run.signoff_status = signoff_state
+    run.diagnosis_category = diag_category
     run.final_diagnosis = final_diag
+    run.clinical_findings = findings
     run.doctor_notes = notes
+    run.recommended_followup = followup
     run.signed_off_at = now
 
     appt.status = "signed_off"
     appt.updated_at = now
 
-    # Persist or update the patient-facing Report linked to this appointment & run
+    # Persist or update the official patient-facing Report separately from raw AI telemetry
     report = db.query(Report).filter(Report.appointment_id == appt.id).first()
     if not report:
         report = Report(
@@ -229,6 +243,7 @@ def signoff_ai_run(
         db.add(report)
 
     report.doctor_id = current_doctor.id
+    report.signing_doctor_name = current_doctor.full_name
     report.ai_run_id = run.id
     report.department = appt.department
     report.ai_classification = run.ai_diagnosis
@@ -238,14 +253,24 @@ def signoff_ai_run(
     report.segmentation_overlay_b64 = run.overlay_b64
     report.segmentation_masks_json = run.masks_json
     report.signoff_status = signoff_state
+    report.diagnosis_category = diag_category
     report.final_diagnosis = final_diag
+    report.clinical_findings = findings
     report.doctor_notes = notes
+    report.recommended_followup = followup
     report.signed_off_at = now
     report.updated_at = now
 
     db.commit()
     db.refresh(run)
-    return {"run": _serialize_run(run, db), "appointment_status": appt.status, "report_code": report.report_code}
+    return {
+        "run": _serialize_run(run, db),
+        "appointment_status": appt.status,
+        "report_code": report.report_code,
+        "signing_doctor_name": current_doctor.full_name,
+        "department": appt.department,
+        "signed_off_at": now.isoformat(),
+    }
 
 
 @router.post("/{module_name}/predict")

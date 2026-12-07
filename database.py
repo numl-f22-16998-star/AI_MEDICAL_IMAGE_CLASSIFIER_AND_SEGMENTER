@@ -106,6 +106,15 @@ def ensure_schema_columns(target_engine=None) -> None:
         ],
         "ai_analysis_runs": [
             ("department", "VARCHAR(50)"),
+            ("diagnosis_category", "VARCHAR(80)"),
+            ("clinical_findings", "TEXT"),
+            ("recommended_followup", "TEXT"),
+        ],
+        "reports": [
+            ("signing_doctor_name", "VARCHAR(120)"),
+            ("diagnosis_category", "VARCHAR(80)"),
+            ("clinical_findings", "TEXT"),
+            ("recommended_followup", "TEXT"),
         ],
     }
 

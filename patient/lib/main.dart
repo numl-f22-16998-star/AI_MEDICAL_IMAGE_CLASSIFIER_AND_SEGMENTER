@@ -300,14 +300,15 @@ class _PatientReportScreenState extends State<PatientReportScreen> {
 
   Widget _buildReportBody(BuildContext context) {
     final r = _report!;
-    final ai = r['ai_results'] as Map<String, dynamic>;
-    final signoff = r['doctor_signoff'] as Map<String, dynamic>;
+    final cr = (r['clinical_report'] ?? {}) as Map<String, dynamic>;
     final doctor = r['doctor'] as Map<String, dynamic>;
-    final origBytes = _decodeB64Image(ai['original_b64'] as String?);
-    final overlayBytes = _decodeB64Image(ai['overlay_b64'] as String?);
-    final printUrl = '${widget.apiBaseUrl}/reports/appointment/${widget.appointmentId}';
-    final downloadUrl = '${widget.apiBaseUrl}/reports/appointment/${widget.appointmentId}/download';
     final appt = r['appointment'] as Map<String, dynamic>;
+    final patient = (r['patient'] ?? {}) as Map<String, dynamic>;
+    final scanBytes = _decodeB64Image(cr['medical_image_b64'] as String?);
+    final printUrl = '${widget.apiBaseUrl}/reports/appointment/${widget.appointmentId}';
+    final downloadUrl = '${widget.apiBaseUrl}/reports/appointment/${widget.appointmentId}/pdf';
+    final verificationStatus =
+        (cr['verification_status'] ?? 'Verified & Signed by Attending Physician').toString();
 
     return SingleChildScrollView(
       padding: const EdgeInsets.all(20),
@@ -318,12 +319,27 @@ class _PatientReportScreenState extends State<PatientReportScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Card(
-                color: Colors.amber.shade50,
+                color: Colors.blueGrey.shade50,
                 child: Padding(
                   padding: const EdgeInsets.all(14),
-                  child: Text(
-                    (r['medical_disclaimer'] ?? '').toString(),
-                    style: const TextStyle(fontSize: 12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        (r['hospital_name'] ?? 'Clinical Diagnostic Hospital').toString(),
+                        style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        'Report ID: ${r['report_id'] ?? '—'} • Issued: ${r['issued_at_display'] ?? r['issued_at'] ?? '—'}',
+                        style: const TextStyle(fontSize: 12),
+                      ),
+                      if (patient['full_name'] != null)
+                        Text(
+                          'Patient: ${patient['full_name']} (${patient['age_gender'] ?? '—'}) • Complaint: ${appt['chief_complaint'] ?? '—'}',
+                          style: const TextStyle(fontSize: 12),
+                        ),
+                    ],
                   ),
                 ),
               ),
@@ -336,17 +352,19 @@ class _PatientReportScreenState extends State<PatientReportScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Doctor Sign-Off (${signoff['signoff_status'].toString().toUpperCase()})',
+                        verificationStatus,
                         style: const TextStyle(fontWeight: FontWeight.bold),
                       ),
                       const SizedBox(height: 6),
+                      if (cr['diagnosis_category'] != null)
+                        Text('Impression Category: ${cr['diagnosis_category']}'),
                       Text(
-                        'Final Diagnosis: ${signoff['final_diagnosis']}',
+                        'Final Clinical Diagnosis: ${cr['final_diagnosis']}',
                         style: Theme.of(context).textTheme.titleMedium,
                       ),
-                      Text('Signed By: ${doctor['full_name']} (${doctor['specialty'] ?? 'Physician'})'),
-                      if (signoff['doctor_notes'] != null)
-                        Text('Clinical Notes: ${signoff['doctor_notes']}'),
+                      Text('Signing Physician: ${cr['signed_by_name'] ?? doctor['full_name']} (${doctor['department_label'] ?? doctor['specialty'] ?? 'Physician'})'),
+                      if (cr['signed_at_display'] != null || cr['signed_off_at'] != null)
+                        Text('Signed Off At: ${cr['signed_at_display'] ?? cr['signed_off_at']}'),
                     ],
                   ),
                 ),
@@ -358,35 +376,32 @@ class _PatientReportScreenState extends State<PatientReportScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text('AI Classification & Metrics', style: TextStyle(fontWeight: FontWeight.bold)),
-                      const SizedBox(height: 6),
-                      Text('AI Diagnosis: ${ai['ai_diagnosis']}'),
-                      Text('Confidence: ${ai['ai_confidence'] ?? 'N/A'}%'),
-                      Text('Metrics: ${jsonEncode(ai['metrics'] ?? {})}'),
+                      const Text('Clinical Findings & Observations', style: TextStyle(fontWeight: FontWeight.bold)),
+                      const SizedBox(height: 4),
+                      Text((cr['clinical_findings'] ?? 'Reviewed by attending physician.').toString()),
+                      const SizedBox(height: 12),
+                      const Text("Doctor's Remarks & Clinical Advice", style: TextStyle(fontWeight: FontWeight.bold)),
+                      const SizedBox(height: 4),
+                      Text((cr['doctor_remarks'] ?? cr['doctor_notes'] ?? 'Follow standard clinical advice.').toString()),
+                      const SizedBox(height: 12),
+                      const Text('Recommended Follow-Up / Next Steps', style: TextStyle(fontWeight: FontWeight.bold)),
+                      const SizedBox(height: 4),
+                      Text((cr['recommended_followup'] ?? 'Follow up as scheduled.').toString()),
                     ],
                   ),
                 ),
               ),
               const SizedBox(height: 12),
-              if (origBytes != null || overlayBytes != null)
+              if (scanBytes != null)
                 Card(
                   child: Padding(
                     padding: const EdgeInsets.all(16),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text('Medical Image & Segmentation Output', style: TextStyle(fontWeight: FontWeight.bold)),
+                        const Text('Medical Scan Image', style: TextStyle(fontWeight: FontWeight.bold)),
                         const SizedBox(height: 10),
-                        Wrap(
-                          spacing: 12,
-                          runSpacing: 12,
-                          children: [
-                            if (origBytes != null)
-                              SizedBox(width: 240, child: Image.memory(origBytes, fit: BoxFit.contain)),
-                            if (overlayBytes != null)
-                              SizedBox(width: 240, child: Image.memory(overlayBytes, fit: BoxFit.contain)),
-                          ],
-                        ),
+                        SizedBox(width: 260, child: Image.memory(scanBytes, fit: BoxFit.contain)),
                       ],
                     ),
                   ),
@@ -398,7 +413,7 @@ class _PatientReportScreenState extends State<PatientReportScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Department: ${appt['department'] ?? appt['module_type']}'),
+                      Text('Department: ${appt['department_label'] ?? appt['department']}'),
                       const SizedBox(height: 6),
                       SelectableText('View / Print Report URL: $printUrl'),
                       const SizedBox(height: 4),
@@ -763,14 +778,15 @@ class _PatientReportScreenState extends State<PatientReportScreen> {
 
   Widget _buildReportBody(BuildContext context) {
     final r = _report!;
-    final ai = r['ai_results'] as Map<String, dynamic>;
-    final signoff = r['doctor_signoff'] as Map<String, dynamic>;
+    final cr = (r['clinical_report'] ?? {}) as Map<String, dynamic>;
     final doctor = r['doctor'] as Map<String, dynamic>;
-    final origBytes = _decodeB64Image(ai['original_b64'] as String?);
-    final overlayBytes = _decodeB64Image(ai['overlay_b64'] as String?);
-    final printUrl = '${widget.apiBaseUrl}/reports/appointment/${widget.appointmentId}';
-    final downloadUrl = '${widget.apiBaseUrl}/reports/appointment/${widget.appointmentId}/download';
     final appt = r['appointment'] as Map<String, dynamic>;
+    final patient = (r['patient'] ?? {}) as Map<String, dynamic>;
+    final scanBytes = _decodeB64Image(cr['medical_image_b64'] as String?);
+    final printUrl = '${widget.apiBaseUrl}/reports/appointment/${widget.appointmentId}';
+    final downloadUrl = '${widget.apiBaseUrl}/reports/appointment/${widget.appointmentId}/pdf';
+    final verificationStatus =
+        (cr['verification_status'] ?? 'Verified & Signed by Attending Physician').toString();
 
     return SingleChildScrollView(
       padding: const EdgeInsets.all(20),
@@ -781,12 +797,27 @@ class _PatientReportScreenState extends State<PatientReportScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Card(
-                color: Colors.amber.shade50,
+                color: Colors.blueGrey.shade50,
                 child: Padding(
                   padding: const EdgeInsets.all(14),
-                  child: Text(
-                    (r['medical_disclaimer'] ?? '').toString(),
-                    style: const TextStyle(fontSize: 12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        (r['hospital_name'] ?? 'Clinical Diagnostic Hospital').toString(),
+                        style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        'Report ID: ${r['report_id'] ?? '—'} • Issued: ${r['issued_at_display'] ?? r['issued_at'] ?? '—'}',
+                        style: const TextStyle(fontSize: 12),
+                      ),
+                      if (patient['full_name'] != null)
+                        Text(
+                          'Patient: ${patient['full_name']} (${patient['age_gender'] ?? '—'}) • Complaint: ${appt['chief_complaint'] ?? '—'}',
+                          style: const TextStyle(fontSize: 12),
+                        ),
+                    ],
                   ),
                 ),
               ),
@@ -799,17 +830,19 @@ class _PatientReportScreenState extends State<PatientReportScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Doctor Sign-Off (${signoff['signoff_status'].toString().toUpperCase()})',
+                        verificationStatus,
                         style: const TextStyle(fontWeight: FontWeight.bold),
                       ),
                       const SizedBox(height: 6),
+                      if (cr['diagnosis_category'] != null)
+                        Text('Impression Category: ${cr['diagnosis_category']}'),
                       Text(
-                        'Final Diagnosis: ${signoff['final_diagnosis']}',
+                        'Final Clinical Diagnosis: ${cr['final_diagnosis']}',
                         style: Theme.of(context).textTheme.titleMedium,
                       ),
-                      Text('Signed By: ${doctor['full_name']} (${doctor['specialty'] ?? 'Physician'})'),
-                      if (signoff['doctor_notes'] != null)
-                        Text('Clinical Notes: ${signoff['doctor_notes']}'),
+                      Text('Signing Physician: ${cr['signed_by_name'] ?? doctor['full_name']} (${doctor['department_label'] ?? doctor['specialty'] ?? 'Physician'})'),
+                      if (cr['signed_at_display'] != null || cr['signed_off_at'] != null)
+                        Text('Signed Off At: ${cr['signed_at_display'] ?? cr['signed_off_at']}'),
                     ],
                   ),
                 ),
@@ -821,35 +854,32 @@ class _PatientReportScreenState extends State<PatientReportScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text('AI Classification & Metrics', style: TextStyle(fontWeight: FontWeight.bold)),
-                      const SizedBox(height: 6),
-                      Text('AI Diagnosis: ${ai['ai_diagnosis']}'),
-                      Text('Confidence: ${ai['ai_confidence'] ?? 'N/A'}%'),
-                      Text('Metrics: ${jsonEncode(ai['metrics'] ?? {})}'),
+                      const Text('Clinical Findings & Observations', style: TextStyle(fontWeight: FontWeight.bold)),
+                      const SizedBox(height: 4),
+                      Text((cr['clinical_findings'] ?? 'Reviewed by attending physician.').toString()),
+                      const SizedBox(height: 12),
+                      const Text("Doctor's Remarks & Clinical Advice", style: TextStyle(fontWeight: FontWeight.bold)),
+                      const SizedBox(height: 4),
+                      Text((cr['doctor_remarks'] ?? cr['doctor_notes'] ?? 'Follow standard clinical advice.').toString()),
+                      const SizedBox(height: 12),
+                      const Text('Recommended Follow-Up / Next Steps', style: TextStyle(fontWeight: FontWeight.bold)),
+                      const SizedBox(height: 4),
+                      Text((cr['recommended_followup'] ?? 'Follow up as scheduled.').toString()),
                     ],
                   ),
                 ),
               ),
               const SizedBox(height: 12),
-              if (origBytes != null || overlayBytes != null)
+              if (scanBytes != null)
                 Card(
                   child: Padding(
                     padding: const EdgeInsets.all(16),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text('Medical Image & Segmentation Output', style: TextStyle(fontWeight: FontWeight.bold)),
+                        const Text('Medical Scan Image', style: TextStyle(fontWeight: FontWeight.bold)),
                         const SizedBox(height: 10),
-                        Wrap(
-                          spacing: 12,
-                          runSpacing: 12,
-                          children: [
-                            if (origBytes != null)
-                              SizedBox(width: 240, child: Image.memory(origBytes, fit: BoxFit.contain)),
-                            if (overlayBytes != null)
-                              SizedBox(width: 240, child: Image.memory(overlayBytes, fit: BoxFit.contain)),
-                          ],
-                        ),
+                        SizedBox(width: 260, child: Image.memory(scanBytes, fit: BoxFit.contain)),
                       ],
                     ),
                   ),
@@ -861,7 +891,7 @@ class _PatientReportScreenState extends State<PatientReportScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Department: ${appt['department'] ?? appt['module_type']}'),
+                      Text('Department: ${appt['department_label'] ?? appt['department']}'),
                       const SizedBox(height: 6),
                       SelectableText('View / Print Report URL: $printUrl'),
                       const SizedBox(height: 4),

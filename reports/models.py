@@ -36,10 +36,14 @@ class Report(Base):
     segmentation_overlay_b64 = Column(Text, nullable=True)
     segmentation_masks_json = Column(Text, nullable=True)
 
-    # Doctor Verification & Sign-Off
+    # Doctor Verification & Structured Clinical Report Fields
+    signing_doctor_name = Column(String(120), nullable=True)
     signoff_status = Column(String(30), nullable=False, default="pending_review")  # pending_review | confirmed | amended
-    final_diagnosis = Column(String(120), nullable=True)
+    diagnosis_category = Column(String(80), nullable=True)
+    final_diagnosis = Column(String(180), nullable=True)
+    clinical_findings = Column(Text, nullable=True)
     doctor_notes = Column(Text, nullable=True)
+    recommended_followup = Column(Text, nullable=True)
     signed_off_at = Column(DateTime, nullable=True)
 
     medical_disclaimer = Column(

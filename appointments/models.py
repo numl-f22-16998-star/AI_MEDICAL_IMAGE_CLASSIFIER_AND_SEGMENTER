@@ -124,11 +124,14 @@ class AIAnalysisRun(Base):
     overlay_b64 = Column(Text, nullable=True)
     masks_json = Column(Text, nullable=True)         # Individual segmentation mask PNGs keyed by mask name
 
-    # Doctor Sign-Off fields
+    # Doctor Sign-Off fields (structured clinical report fields saved separately from AI metrics)
     doctor_id = Column(Integer, ForeignKey("users.id"), nullable=True, index=True)
     signoff_status = Column(String(30), nullable=False, default="pending_review")  # pending_review | confirmed | amended
-    final_diagnosis = Column(String(120), nullable=True)
-    doctor_notes = Column(Text, nullable=True)
+    diagnosis_category = Column(String(80), nullable=True)  # Normal | Abnormal — Specific Condition | Further Investigation Required
+    final_diagnosis = Column(String(180), nullable=True)
+    clinical_findings = Column(Text, nullable=True)
+    doctor_notes = Column(Text, nullable=True)              # Doctor's Remarks & Clinical Advice
+    recommended_followup = Column(Text, nullable=True)
     signed_off_at = Column(DateTime, nullable=True)
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), nullable=False)
 

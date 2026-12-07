@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+Z<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
@@ -177,30 +177,56 @@
               ? `${Number(latestRun.ai_confidence).toFixed(1)}%`
               : 'N/A';
             runBlock = `
-              <div class="mt-3 p-3.5 rounded-xl bg-white border border-slate-200 space-y-3">
-                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div class="mt-3 p-4 rounded-xl bg-white border border-slate-200 space-y-4">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
                   <div class="flex items-center gap-2 flex-wrap">
-                    <span class="text-xs font-bold text-slate-800">Saved AI Run #${latestRun.id}:</span>
+                    <span class="text-xs font-bold text-slate-800">Saved AI Decision Support (Run #${latestRun.id}):</span>
                     <span class="px-2 py-0.5 rounded-md bg-indigoMed-50 text-indigoMed-800 border border-indigoMed-200 text-xs font-semibold">${escapeHtml(latestRun.ai_diagnosis)}</span>
                     <span class="font-mono text-xs text-slate-600">Confidence: ${confText}</span>
                     <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold border ${latestRun.signoff_status === 'pending_review' ? 'bg-amber-50 text-amber-800 border-amber-200' : 'bg-emerald-50 text-emerald-800 border-emerald-200'}">${escapeHtml(latestRun.signoff_status.toUpperCase())}</span>
                   </div>
-                  ${latestRun.overlay_b64 ? `<img src="${latestRun.overlay_b64}" alt="Segmentation Overlay" class="w-12 h-12 rounded-lg object-contain bg-slate-950 border border-slate-200" />` : ''}
+                  ${latestRun.overlay_b64 ? `<img src="${latestRun.overlay_b64}" alt="AI Segmentation Overlay (Clinician View)" class="w-12 h-12 rounded-lg object-contain bg-slate-950 border border-slate-200" />` : ''}
                 </div>
-                <p class="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5">
-                  <strong>Medical Disclaimer:</strong> AI output is assistive only; physician confirmation or amendment is required before patient report release.
+                <p class="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+                  <strong>Physician Sign-Off Required:</strong> AI probability &amp; segmentation outputs above are clinician decision support only. Complete the official medical fields below to publish the patient report.
                 </p>
-                <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
-                  <input type="text" data-signoff-diag="${latestRun.id}" value="${escapeHtml(latestRun.final_diagnosis || latestRun.ai_diagnosis)}"
-                         placeholder="Final diagnosis" class="sm:col-span-4 px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs bg-white" />
-                  <input type="text" data-signoff-notes="${latestRun.id}" value="${escapeHtml(latestRun.doctor_notes || '')}"
-                         placeholder="Doctor clinical notes" class="sm:col-span-4 px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs bg-white" />
-                  <div class="sm:col-span-4 flex items-center gap-2 flex-wrap">
-                    <button type="button" data-signoff-btn="${latestRun.id}" data-action="confirm"
-                            class="px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold">Confirm &amp; Save Report</button>
-                    <button type="button" data-signoff-btn="${latestRun.id}" data-action="amend"
-                            class="px-3 py-1.5 rounded-lg bg-cobalt-700 hover:bg-cobalt-800 text-white text-xs font-semibold">Amend &amp; Save Report</button>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label class="block text-[11px] font-bold text-slate-700 mb-1">Clinical Impression Category</label>
+                    <select data-signoff-cat="${latestRun.id}" class="w-full px-2.5 py-2 rounded-lg border border-slate-300 text-xs bg-white">
+                      <option value="Normal" ${latestRun.diagnosis_category === 'Normal' ? 'selected' : ''}>Normal / No Acute Findings</option>
+                      <option value="Abnormal — Specific Condition" ${(!latestRun.diagnosis_category || latestRun.diagnosis_category === 'Abnormal — Specific Condition') ? 'selected' : ''}>Abnormal — Specific Condition</option>
+                      <option value="Further Investigation Required" ${latestRun.diagnosis_category === 'Further Investigation Required' ? 'selected' : ''}>Further Investigation Required</option>
+                    </select>
                   </div>
+                  <div>
+                    <label class="block text-[11px] font-bold text-slate-700 mb-1">Final Clinical Diagnosis / Impression</label>
+                    <input type="text" data-signoff-diag="${latestRun.id}" value="${escapeHtml(latestRun.final_diagnosis || latestRun.ai_diagnosis)}"
+                           placeholder="Final clinical diagnosis" class="w-full px-2.5 py-2 rounded-lg border border-slate-300 text-xs bg-white" />
+                  </div>
+                </div>
+                <div>
+                  <label class="block text-[11px] font-bold text-slate-700 mb-1">Clinical Findings &amp; Observations</label>
+                  <textarea rows="3" data-signoff-findings="${latestRun.id}" placeholder="Detailed medical interpretation of scan/image..."
+                            class="w-full px-2.5 py-2 rounded-lg border border-slate-300 text-xs bg-white leading-relaxed">${escapeHtml(latestRun.clinical_findings || '')}</textarea>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label class="block text-[11px] font-bold text-slate-700 mb-1">Doctor's Remarks &amp; Clinical Advice</label>
+                    <textarea rows="3" data-signoff-notes="${latestRun.id}" placeholder="Treatment advice, precautions, or instructions..."
+                              class="w-full px-2.5 py-2 rounded-lg border border-slate-300 text-xs bg-white leading-relaxed">${escapeHtml(latestRun.doctor_notes || '')}</textarea>
+                  </div>
+                  <div>
+                    <label class="block text-[11px] font-bold text-slate-700 mb-1">Recommended Follow-Up / Next Steps</label>
+                    <textarea rows="3" data-signoff-followup="${latestRun.id}" placeholder="Follow-up date, referral, or additional tests..."
+                              class="w-full px-2.5 py-2 rounded-lg border border-slate-300 text-xs bg-white leading-relaxed">${escapeHtml(latestRun.recommended_followup || '')}</textarea>
+                  </div>
+                </div>
+                <div class="flex flex-wrap items-center gap-2 pt-1">
+                  <button type="button" data-signoff-btn="${latestRun.id}" data-action="confirm"
+                          class="px-3.5 py-2 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold">Confirm &amp; Publish Medical Report</button>
+                  <button type="button" data-signoff-btn="${latestRun.id}" data-action="amend"
+                          class="px-3.5 py-2 rounded-lg bg-cobalt-700 hover:bg-cobalt-800 text-white text-xs font-semibold">Amend &amp; Publish Medical Report</button>
                 </div>
               </div>
             `;
@@ -231,7 +257,7 @@
                 <div class="flex items-center gap-2 shrink-0 flex-wrap">
                   <a href="${wbUrl}" class="px-3 py-2 rounded-lg bg-tealmed-700 hover:bg-tealmed-800 text-white text-xs font-semibold">Run Matching AI Model</a>
                   <button type="button" data-case-embed="${wbUrl}" class="case-embed-btn px-3 py-2 rounded-lg border border-tealmed-200 bg-white text-tealmed-800 text-xs font-semibold">Embed</button>
-                  ${a.status === 'signed_off' ? `<a href="/reports/appointment/${a.id}" target="_blank" class="px-3 py-2 rounded-lg border border-cobalt-200 bg-cobalt-50 text-cobalt-800 text-xs font-semibold">View Report</a><a href="/reports/appointment/${a.id}/download" class="px-3 py-2 rounded-lg border border-emerald-200 bg-emerald-50 text-emerald-800 text-xs font-semibold">Download</a>` : ''}
+                  ${a.status === 'signed_off' ? `<a href="/reports/appointment/${a.id}" target="_blank" class="px-3 py-2 rounded-lg border border-cobalt-200 bg-cobalt-50 text-cobalt-800 text-xs font-semibold">View Report</a><a href="/reports/appointment/${a.id}/download" class="px-3 py-2 rounded-lg border border-emerald-200 bg-emerald-50 text-emerald-800 text-xs font-semibold">Download PDF</a>` : ''}
                 </div>
               </div>
               ${runBlock}
@@ -247,15 +273,25 @@
           btn.addEventListener('click', async () => {
             const runId = btn.dataset.signoffBtn;
             const action = btn.dataset.action;
+            const catInput = document.querySelector(`[data-signoff-cat="${runId}"]`).value;
             const diagInput = document.querySelector(`[data-signoff-diag="${runId}"]`).value.trim();
+            const findingsInput = document.querySelector(`[data-signoff-findings="${runId}"]`).value.trim();
             const notesInput = document.querySelector(`[data-signoff-notes="${runId}"]`).value.trim();
+            const followupInput = document.querySelector(`[data-signoff-followup="${runId}"]`).value.trim();
+            if (!diagInput || !findingsInput) {
+              showFeedback('Please fill in both Final Clinical Diagnosis and Clinical Findings & Observations.', false);
+              return;
+            }
             const r = await fetch(`/ai/runs/${runId}/signoff`, {
               method: 'PATCH',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({
                 action,
+                diagnosis_category: catInput,
                 final_diagnosis: diagInput,
-                doctor_notes: notesInput
+                clinical_findings: findingsInput,
+                doctor_notes: notesInput,
+                recommended_followup: followupInput
               })
             });
             const data = await r.json();
