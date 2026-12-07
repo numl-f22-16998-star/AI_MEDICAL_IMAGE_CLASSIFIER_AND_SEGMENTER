@@ -13,9 +13,14 @@
       <a href="/" class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50">
         &larr; Portal Home
       </a>
-      <button type="button" onclick="window.print()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-cobalt-700 hover:bg-cobalt-800 text-white shadow-xs">
-        Print / Save PDF Report
-      </button>
+      <div class="flex items-center gap-2">
+        <a id="downloadReportBtn" href="#" class="hidden px-4 py-2 rounded-xl text-xs font-semibold border border-tealmed-200 bg-tealmed-50 text-tealmed-800 hover:bg-tealmed-100">
+          Download Report
+        </a>
+        <button type="button" onclick="window.print()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-cobalt-700 hover:bg-cobalt-800 text-white shadow-xs">
+          Print / Save PDF Report
+        </button>
+      </div>
     </div>
 
     <div id="reportCard" class="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs space-y-6">
@@ -107,9 +112,11 @@
       if (!report) return;
 
       const MODULE_LABELS = {
-        ovarian: 'Ovarian Ultrasound Tumor Screening',
-        retina: 'RetinaAI Diabetic Retinopathy Screening',
-        chest_xray: 'Chest X-Ray Thoracic Screening'
+        ovarian_tumor: 'Ovarian Tumor (Ultrasound Screening)',
+        diabetic_retinopathy: 'Diabetic Retinopathy (Fundus Screening)',
+        chest_xray: 'Chest X-Ray (Thoracic Screening)',
+        ovarian: 'Ovarian Tumor (Ultrasound Screening)',
+        retina: 'Diabetic Retinopathy (Fundus Screening)'
       };
 
       function escapeHtml(str) {
@@ -117,14 +124,26 @@
           .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
       }
 
+      const dlBtn = document.getElementById('downloadReportBtn');
+      if (dlBtn && report.appointment && report.appointment.id) {
+        dlBtn.href = `/reports/appointment/${report.appointment.id}/download`;
+        dlBtn.classList.remove('hidden');
+      }
+
       document.getElementById('reportIdTag').textContent = `REPORT ${report.report_id}`;
-      document.getElementById('reportModuleLine').textContent = MODULE_LABELS[report.appointment.module_type] || report.appointment.module_type;
+      document.getElementById('reportModuleLine').textContent = MODULE_LABELS[report.appointment.department] || MODULE_LABELS[report.appointment.module_type] || report.appointment.department;
       document.getElementById('reportDateLine').textContent = `Appointment Date: ${report.appointment.preferred_date}`;
       document.getElementById('reportStatusLine').textContent = `STATUS: ${(report.doctor_signoff.signoff_status || '').toUpperCase()}`;
 
       document.getElementById('metadataGrid').classList.remove('hidden');
       document.getElementById('patientNameVal').textContent = report.patient.full_name;
-      document.getElementById('patientEmailVal').textContent = report.patient.email || '';
+      const patientExtra = [
+        report.patient.email,
+        report.patient.age ? `Age ${report.patient.age}` : null,
+        report.patient.gender || null,
+        report.patient.contact || null
+      ].filter(Boolean).join(' • ');
+      document.getElementById('patientEmailVal').textContent = patientExtra;
       document.getElementById('apptMetaVal').textContent = `Appointment #${report.appointment.id} • ${report.appointment.image_filename || 'Uploaded scan'}`;
 
       document.getElementById('doctorNameVal').textContent = report.doctor.full_name;

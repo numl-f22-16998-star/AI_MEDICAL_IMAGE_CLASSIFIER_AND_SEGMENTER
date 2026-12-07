@@ -49,8 +49,8 @@
     wrapper.innerHTML = `
       <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2.5 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div class="flex items-center gap-2 flex-wrap">
-          <a id="hmsBackBtn" href="/" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-white">
-            &larr; Back to Panel
+          <a id="hmsBackBtn" href="/doctor/" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-white">
+            &larr; Doctor Panel
           </a>
           <span class="text-xs text-slate-400">|</span>
           <a href="/ai/ovarian${activeAppointmentId ? '?appointment_id=' + activeAppointmentId : ''}" class="px-2.5 py-1 rounded-lg text-xs font-semibold ${moduleName === 'ovarian' ? 'bg-tealmed-700 text-white' : 'bg-slate-800 text-slate-300 hover:bg-slate-700'}">Ovarian</a>
@@ -123,27 +123,21 @@
     const meRes = await fetch('/api/auth/me');
     if (meRes.ok) {
       currentUser = (await meRes.json()).user;
-      const backBtn = document.getElementById('hmsBackBtn');
-      if (currentUser.role === 'admin') {
-        backBtn.href = '/admin/';
-        backBtn.innerHTML = '&larr; Admin Panel';
-      } else if (currentUser.role === 'doctor') {
-        backBtn.href = '/doctor/';
-        backBtn.innerHTML = '&larr; Doctor Panel';
-      }
     }
 
     const apptsRes = await fetch('/api/appointments/');
     if (apptsRes.ok) {
       appointmentsList = (await apptsRes.json()).appointments || [];
       const selectEl = document.getElementById('hmsApptSelect');
-      appointmentsList.forEach((a) => {
-        const opt = document.createElement('option');
-        opt.value = String(a.id);
-        opt.textContent = `#${a.id} — ${a.patient_name} (${a.module_type}, ${a.status})`;
-        if (activeAppointmentId && a.id === activeAppointmentId) opt.selected = true;
-        selectEl.appendChild(opt);
-      });
+      appointmentsList
+        .filter((a) => !moduleName || a.module_type === moduleName || a.id === activeAppointmentId)
+        .forEach((a) => {
+          const opt = document.createElement('option');
+          opt.value = String(a.id);
+          opt.textContent = `#${a.id} — ${a.patient_name} (${a.department || a.module_type}, ${a.status})`;
+          if (activeAppointmentId && a.id === activeAppointmentId) opt.selected = true;
+          selectEl.appendChild(opt);
+        });
 
       selectEl.addEventListener('change', async () => {
         activeAppointmentId = selectEl.value ? Number(selectEl.value) : null;

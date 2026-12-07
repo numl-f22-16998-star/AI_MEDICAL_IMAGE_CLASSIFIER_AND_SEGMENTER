@@ -306,6 +306,8 @@ class _PatientReportScreenState extends State<PatientReportScreen> {
     final origBytes = _decodeB64Image(ai['original_b64'] as String?);
     final overlayBytes = _decodeB64Image(ai['overlay_b64'] as String?);
     final printUrl = '${widget.apiBaseUrl}/reports/appointment/${widget.appointmentId}';
+    final downloadUrl = '${widget.apiBaseUrl}/reports/appointment/${widget.appointmentId}/download';
+    final appt = r['appointment'] as Map<String, dynamic>;
 
     return SingleChildScrollView(
       padding: const EdgeInsets.all(20),
@@ -393,7 +395,16 @@ class _PatientReportScreenState extends State<PatientReportScreen> {
               Card(
                 child: Padding(
                   padding: const EdgeInsets.all(14),
-                  child: SelectableText('Printable Web Report URL: $printUrl'),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Department: ${appt['department'] ?? appt['module_type']}'),
+                      const SizedBox(height: 6),
+                      SelectableText('View / Print Report URL: $printUrl'),
+                      const SizedBox(height: 4),
+                      SelectableText('Download Report URL: $downloadUrl'),
+                    ],
+                  ),
                 ),
               ),
             ],
@@ -758,6 +769,8 @@ class _PatientReportScreenState extends State<PatientReportScreen> {
     final origBytes = _decodeB64Image(ai['original_b64'] as String?);
     final overlayBytes = _decodeB64Image(ai['overlay_b64'] as String?);
     final printUrl = '${widget.apiBaseUrl}/reports/appointment/${widget.appointmentId}';
+    final downloadUrl = '${widget.apiBaseUrl}/reports/appointment/${widget.appointmentId}/download';
+    final appt = r['appointment'] as Map<String, dynamic>;
 
     return SingleChildScrollView(
       padding: const EdgeInsets.all(20),
@@ -845,7 +858,16 @@ class _PatientReportScreenState extends State<PatientReportScreen> {
               Card(
                 child: Padding(
                   padding: const EdgeInsets.all(14),
-                  child: SelectableText('Printable Web Report URL: $printUrl'),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Department: ${appt['department'] ?? appt['module_type']}'),
+                      const SizedBox(height: 6),
+                      SelectableText('View / Print Report URL: $printUrl'),
+                      const SizedBox(height: 4),
+                      SelectableText('Download Report URL: $downloadUrl'),
+                    ],
+                  ),
                 ),
               ),
             ],

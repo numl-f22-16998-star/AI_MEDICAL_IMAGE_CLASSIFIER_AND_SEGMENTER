@@ -38,7 +38,7 @@
 
       <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div class="p-4 rounded-xl border border-tealmed-200 bg-tealmed-50 space-y-2">
-          <div class="text-xs font-mono font-semibold text-tealmed-700">MODULE 01</div>
+          <div class="text-xs font-mono font-semibold text-tealmed-700">OVARIAN TUMOR</div>
           <div class="text-sm font-bold text-slate-900">Ovarian Tumor Workbench</div>
           <div class="text-xs text-slate-600">Ultrasound classification &amp; segmentation</div>
           <div class="flex items-center gap-2 pt-1">
@@ -47,8 +47,8 @@
           </div>
         </div>
         <div class="p-4 rounded-xl border border-cobalt-200 bg-cobalt-50 space-y-2">
-          <div class="text-xs font-mono font-semibold text-cobalt-700">MODULE 02</div>
-          <div class="text-sm font-bold text-slate-900">RetinaAI DR Workbench</div>
+          <div class="text-xs font-mono font-semibold text-cobalt-700">DIABETIC RETINOPATHY</div>
+          <div class="text-sm font-bold text-slate-900">Diabetic Retinopathy Workbench</div>
           <div class="text-xs text-slate-600">ICDR grading &amp; 4-class lesion masks</div>
           <div class="flex items-center gap-2 pt-1">
             <a href="/ai/retina" class="px-2.5 py-1 rounded-lg bg-cobalt-700 text-white text-xs font-semibold">Open Full</a>
@@ -56,7 +56,7 @@
           </div>
         </div>
         <div class="p-4 rounded-xl border border-indigoMed-200 bg-indigoMed-50 space-y-2">
-          <div class="text-xs font-mono font-semibold text-indigoMed-700">MODULE 03</div>
+          <div class="text-xs font-mono font-semibold text-indigoMed-700">CHEST X-RAY</div>
           <div class="text-sm font-bold text-slate-900">Chest X-Ray Workbench</div>
           <div class="text-xs text-slate-600">CLAHE + COVID-19 / Pneumothorax masks</div>
           <div class="flex items-center gap-2 pt-1">
@@ -93,9 +93,15 @@
   <script>
     (function () {
       const MODULE_LABELS = {
-        ovarian: 'Ovarian Ultrasound',
-        retina: 'RetinaAI Fundus (DR)',
+        ovarian: 'Ovarian Tumor (Ultrasound)',
+        retina: 'Diabetic Retinopathy (Fundus)',
         chest_xray: 'Chest X-Ray'
+      };
+
+      const DEPT_TO_MODULE = {
+        ovarian_tumor: 'ovarian',
+        diabetic_retinopathy: 'retina',
+        chest_xray: 'chest_xray'
       };
 
       const STATUS_STYLES = {
@@ -130,6 +136,7 @@
         document.getElementById('embeddedWorkbenchFrame').src = 'about:blank';
         document.getElementById('embeddedWorkbenchWrap').classList.add('hidden');
         document.getElementById('closeEmbedBtn').classList.add('hidden');
+        loadAssignedCases();
       });
 
       document.querySelectorAll('.embed-wb-btn').forEach((btn) => {
@@ -161,7 +168,8 @@
         container.innerHTML = appts.map((a) => {
           const runs = runsByAppt[a.id] || [];
           const latestRun = runs[0] || null;
-          const wbUrl = `/ai/${escapeHtml(a.module_type)}?appointment_id=${a.id}`;
+          const targetModule = a.module_type || DEPT_TO_MODULE[a.department] || 'ovarian';
+          const wbUrl = `/ai/${escapeHtml(targetModule)}?appointment_id=${a.id}`;
 
           let runBlock = '<p class="text-xs text-slate-500 mt-2">No AI analysis saved yet. Launch the workbench to run inference.</p>';
           if (latestRun) {
@@ -187,11 +195,11 @@
                          placeholder="Final diagnosis" class="sm:col-span-4 px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs bg-white" />
                   <input type="text" data-signoff-notes="${latestRun.id}" value="${escapeHtml(latestRun.doctor_notes || '')}"
                          placeholder="Doctor clinical notes" class="sm:col-span-4 px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs bg-white" />
-                  <div class="sm:col-span-4 flex items-center gap-2">
+                  <div class="sm:col-span-4 flex items-center gap-2 flex-wrap">
                     <button type="button" data-signoff-btn="${latestRun.id}" data-action="confirm"
-                            class="px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold">Confirm</button>
+                            class="px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold">Confirm &amp; Save Report</button>
                     <button type="button" data-signoff-btn="${latestRun.id}" data-action="amend"
-                            class="px-3 py-1.5 rounded-lg bg-cobalt-700 hover:bg-cobalt-800 text-white text-xs font-semibold">Amend</button>
+                            class="px-3 py-1.5 rounded-lg bg-cobalt-700 hover:bg-cobalt-800 text-white text-xs font-semibold">Amend &amp; Save Report</button>
                   </div>
                 </div>
               </div>
@@ -211,15 +219,19 @@
                       <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold border ${STATUS_STYLES[a.status] || ''}">${escapeHtml(a.status.toUpperCase())}</span>
                       <span class="px-2 py-0.5 rounded-md text-[11px] font-mono bg-white border border-slate-200 text-slate-700">${escapeHtml(MODULE_LABELS[a.module_type] || a.module_type)}</span>
                     </div>
-                    <p class="text-xs text-slate-600 mt-1">Preferred Date: <span class="font-mono font-semibold">${escapeHtml(a.preferred_date)}</span> • File: ${escapeHtml(a.image_filename || 'None uploaded')}</p>
-                    <p class="text-xs text-slate-500 mt-0.5">${escapeHtml(a.symptoms_notes || 'No symptom notes.')}</p>
+                    <p class="text-xs text-slate-600 mt-1">
+                      Preferred Date: <span class="font-mono font-semibold">${escapeHtml(a.preferred_date)}</span>
+                      ${a.patient_age ? `• Age/Gender: ${escapeHtml(a.patient_age)}/${escapeHtml(a.patient_gender || '—')}` : ''}
+                      • File: ${escapeHtml(a.image_filename || 'None uploaded')}
+                    </p>
+                    <p class="text-xs text-slate-500 mt-0.5">${escapeHtml(a.chief_complaint || a.symptoms_notes || 'No symptom notes.')}</p>
                   </div>
                 </div>
 
-                <div class="flex items-center gap-2 shrink-0">
-                  <a href="${wbUrl}" class="px-3 py-2 rounded-lg bg-tealmed-700 hover:bg-tealmed-800 text-white text-xs font-semibold">Open Workbench</a>
+                <div class="flex items-center gap-2 shrink-0 flex-wrap">
+                  <a href="${wbUrl}" class="px-3 py-2 rounded-lg bg-tealmed-700 hover:bg-tealmed-800 text-white text-xs font-semibold">Run Matching AI Model</a>
                   <button type="button" data-case-embed="${wbUrl}" class="case-embed-btn px-3 py-2 rounded-lg border border-tealmed-200 bg-white text-tealmed-800 text-xs font-semibold">Embed</button>
-                  ${a.status === 'signed_off' ? `<a href="/reports/appointment/${a.id}" target="_blank" class="px-3 py-2 rounded-lg border border-cobalt-200 bg-cobalt-50 text-cobalt-800 text-xs font-semibold">View Report</a>` : ''}
+                  ${a.status === 'signed_off' ? `<a href="/reports/appointment/${a.id}" target="_blank" class="px-3 py-2 rounded-lg border border-cobalt-200 bg-cobalt-50 text-cobalt-800 text-xs font-semibold">View Report</a><a href="/reports/appointment/${a.id}/download" class="px-3 py-2 rounded-lg border border-emerald-200 bg-emerald-50 text-emerald-800 text-xs font-semibold">Download</a>` : ''}
                 </div>
               </div>
               ${runBlock}

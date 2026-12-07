@@ -16,7 +16,10 @@
           <p class="text-xs text-slate-500">Role-Based Access Control • Patient / Doctor / Admin</p>
         </div>
       </div>
-      <a href="/" class="text-xs font-semibold text-slate-600 hover:text-slate-900 px-3 py-1.5 rounded-lg border border-slate-200 bg-white">Portal Home</a>
+      <div class="flex items-center gap-2">
+        <a href="/appointments/book" class="text-xs font-semibold text-cobalt-800 px-3 py-1.5 rounded-lg border border-cobalt-200 bg-cobalt-50 hover:bg-cobalt-100">Book Appointment</a>
+        <a href="/" class="text-xs font-semibold text-slate-600 hover:text-slate-900 px-3 py-1.5 rounded-lg border border-slate-200 bg-white">Portal Home</a>
+      </div>
     </div>
   </header>
 
@@ -139,8 +142,14 @@
 
       function redirectByRole(user) {
         localStorage.setItem('hms_user', JSON.stringify(user));
+        const nextUrl = new URLSearchParams(window.location.search).get('next');
+        if (nextUrl && nextUrl.startsWith('/')) {
+          window.location.href = nextUrl;
+          return;
+        }
         if (user.role === 'admin') window.location.href = '/admin/';
         else if (user.role === 'doctor') window.location.href = '/doctor/';
+        else if (user.role === 'patient') window.location.href = '/patient/';
         else patientNotice.classList.remove('hidden');
       }
 

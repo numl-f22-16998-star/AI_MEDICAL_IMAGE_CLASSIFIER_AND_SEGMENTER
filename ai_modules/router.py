@@ -1,13 +1,14 @@
 """
-AI Modules router (RBAC protected for Doctor and Admin roles).
+AI Modules router (Strictly Doctor-only).
 
 Responsibilities:
-- Serves each converted HTML workbench (`/ai/{module_name}`) to `doctor` and `admin` users.
+- Serves each converted HTML workbench (`/ai/{module_name}`) ONLY to `doctor` users.
 - Proxies inference (`POST /ai/{module_name}/predict`) to the original Hugging Face Space
-  FastAPI endpoints without altering model inputs/outputs, avoiding browser CORS issues.
-- Persists every completed AI analysis run (`POST /ai/{module_name}/runs`) linked to a
-  `patient_id` and `appointment_id`.
-- Allows Doctors to confirm or amend AI findings (`PATCH /ai/runs/{run_id}/signoff`).
+  FastAPI endpoints without altering model inputs/outputs.
+- Persists every completed AI analysis run (`POST /ai/{module_name}/runs`) linked to the
+  assigned doctor's `appointment_id` and `patient_id`.
+- Allows ONLY the assigned Doctor to confirm or amend AI findings (`PATCH /ai/runs/{run_id}/signoff`),
+  generating/updating the finalized `Report` row in `reports`.
 """
 
 import base64
@@ -26,8 +27,9 @@ from sqlalchemy.orm import Session
 
 from appointments.models import AIAnalysisRun, Appointment
 from auth.models import User
-from auth.router import get_current_user, require_role
-from database import get_db
+from auth.router import require_page_role, require_role
+from database import MODULE_TO_DEPARTMENT, get_db
+from reports.models import Report
 
 router = APIRouter(prefix="/ai", tags=["ai_modules"])
 MODULES_DIR = Path(__file__).resolve().parent
@@ -45,7 +47,6 @@ WORKBENCH_ASSETS = {
     "hms_bridge.js": MODULES_DIR / "hms_bridge.js",
 }
 
-# Exact Hugging Face endpoints from the three source HTML files (preserved verbatim)
 UPSTREAM_ENDPOINTS = {
     "ovarian": "https://suleman87-ovarian-fastapi-backend.hf.space/predict",
     "retina": "https://suleman87-drr-fastapi-backend.hf.space/predict",
@@ -92,7 +93,6 @@ def _validate_image_bytes(raw_bytes: bytes, filename: str) -> None:
 
 
 def _decode_data_url(data_url: str) -> tuple[bytes, str]:
-    """Decode `data:image/<type>;base64,...` back into raw bytes and MIME type."""
     if "," in data_url and data_url.startswith("data:"):
         header, b64_part = data_url.split(",", 1)
         mime = header.split(";")[0].replace("data:", "") or "image/png"
@@ -109,6 +109,7 @@ def _serialize_run(run: AIAnalysisRun, db: Session) -> dict:
         "patient_id": run.patient_id,
         "run_by_user_id": run.run_by_user_id,
         "run_by_name": runner.full_name if runner else None,
+        "department": run.department,
         "module_type": run.module_type,
         "ai_diagnosis": run.ai_diagnosis,
         "ai_confidence": run.ai_confidence,
@@ -142,17 +143,15 @@ def get_module_js(filename: str):
 @router.get("/runs/by-appointment/{appointment_id}")
 def get_runs_for_appointment(
     appointment_id: int,
-    current_user: User = Depends(get_current_user),
+    current_doctor: User = Depends(require_role("doctor")),
     db: Session = Depends(get_db),
 ):
-    """Retrieve all saved AI runs linked to an appointment (role/ownership checked)."""
+    """Retrieve AI runs for an appointment assigned to the logged-in doctor."""
     appt = db.query(Appointment).filter(Appointment.id == appointment_id).first()
     if not appt:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Appointment not found.")
 
-    if current_user.role == "patient" and appt.patient_id != current_user.id:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Access denied.")
-    if current_user.role == "doctor" and appt.doctor_id != current_user.id:
+    if appt.assigned_doctor_id != current_doctor.id:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Case not assigned to you.")
 
     runs = (
@@ -172,14 +171,14 @@ def signoff_ai_run(
     db: Session = Depends(get_db),
 ):
     """
-    Doctor confirms or amends AI findings before they enter the patient's report.
+    Assigned Doctor confirms or amends AI findings and generates/updates the finalized Report.
     """
     run = db.query(AIAnalysisRun).filter(AIAnalysisRun.id == run_id).first()
     if not run:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="AI analysis run not found.")
 
     appt = db.query(Appointment).filter(Appointment.id == run.appointment_id).first()
-    if not appt or appt.doctor_id != current_doctor.id:
+    if not appt or appt.assigned_doctor_id != current_doctor.id:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Only the assigned doctor can sign off on this case.",
@@ -199,22 +198,54 @@ def signoff_ai_run(
         )
 
     now = datetime.now(timezone.utc)
-    run.doctor_id = current_doctor.id
-    run.signoff_status = "confirmed" if action == "confirm" else "amended"
-    run.final_diagnosis = (
+    final_diag = (
         payload.final_diagnosis.strip()
         if (payload.final_diagnosis and payload.final_diagnosis.strip())
         else run.ai_diagnosis
     )
-    run.doctor_notes = payload.doctor_notes.strip() if payload.doctor_notes else None
+    notes = payload.doctor_notes.strip() if payload.doctor_notes else None
+    signoff_state = "confirmed" if action == "confirm" else "amended"
+
+    run.doctor_id = current_doctor.id
+    run.signoff_status = signoff_state
+    run.final_diagnosis = final_diag
+    run.doctor_notes = notes
     run.signed_off_at = now
 
     appt.status = "signed_off"
     appt.updated_at = now
 
+    # Persist or update the patient-facing Report linked to this appointment & run
+    report = db.query(Report).filter(Report.appointment_id == appt.id).first()
+    if not report:
+        report = Report(
+            report_code=f"RPT-{appt.id:04d}-{run.id:04d}",
+            patient_id=appt.patient_id,
+            appointment_id=appt.id,
+            doctor_id=current_doctor.id,
+            ai_run_id=run.id,
+            department=appt.department,
+        )
+        db.add(report)
+
+    report.doctor_id = current_doctor.id
+    report.ai_run_id = run.id
+    report.department = appt.department
+    report.ai_classification = run.ai_diagnosis
+    report.ai_confidence = run.ai_confidence
+    report.ai_findings_json = run.metrics_json
+    report.original_image_b64 = run.original_b64 or appt.image_data_b64
+    report.segmentation_overlay_b64 = run.overlay_b64
+    report.segmentation_masks_json = run.masks_json
+    report.signoff_status = signoff_state
+    report.final_diagnosis = final_diag
+    report.doctor_notes = notes
+    report.signed_off_at = now
+    report.updated_at = now
+
     db.commit()
     db.refresh(run)
-    return {"run": _serialize_run(run, db), "appointment_status": appt.status}
+    return {"run": _serialize_run(run, db), "appointment_status": appt.status, "report_code": report.report_code}
 
 
 @router.post("/{module_name}/predict")
@@ -222,14 +253,11 @@ async def proxy_workbench_predict(
     module_name: str,
     file: Optional[UploadFile] = File(None),
     appointment_id: Optional[int] = Form(None),
-    current_user: User = Depends(require_role("doctor", "admin")),
+    current_doctor: User = Depends(require_role("doctor")),
     db: Session = Depends(get_db),
 ):
     """
-    Proxy `multipart/form-data` (`file`) to the module's original Hugging Face endpoint.
-
-    Preserves the exact upstream request/response contract while eliminating browser CORS
-    issues and validating missing/corrupted images cleanly.
+    Doctor-only proxy forwarding `multipart/form-data` (`file`) to the module's Hugging Face endpoint.
     """
     upstream_url = UPSTREAM_ENDPOINTS.get(module_name)
     if not upstream_url:
@@ -244,7 +272,7 @@ async def proxy_workbench_predict(
         appt = db.query(Appointment).filter(Appointment.id == appointment_id).first()
         if not appt:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Appointment not found.")
-        if current_user.role == "doctor" and appt.doctor_id != current_user.id:
+        if appt.assigned_doctor_id != current_doctor.id:
             raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Appointment not assigned to you.")
         if not appt.image_data_b64:
             raise HTTPException(
@@ -290,10 +318,10 @@ async def proxy_workbench_predict(
 def save_ai_run(
     module_name: str,
     payload: SaveRunRequest,
-    current_user: User = Depends(require_role("doctor", "admin")),
+    current_doctor: User = Depends(require_role("doctor")),
     db: Session = Depends(get_db),
 ):
-    """Save an AI workbench analysis run linked to a patient and an appointment."""
+    """Doctor-only endpoint saving an AI workbench analysis run linked to an assigned case."""
     if module_name not in UPSTREAM_ENDPOINTS:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"Unknown AI module: {module_name}")
 
@@ -301,22 +329,19 @@ def save_ai_run(
     if not appt:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Linked appointment not found.")
 
-    if current_user.role == "doctor" and appt.doctor_id != current_user.id:
+    if appt.assigned_doctor_id != current_doctor.id:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="You can only save AI runs for appointments assigned to you.",
         )
 
-    # Compact raw_response summary if huge base64 strings were duplicated
-    raw_summary = None
-    if payload.raw_response is not None:
-        raw_summary = json.dumps(payload.raw_response)
-
+    raw_summary = json.dumps(payload.raw_response) if payload.raw_response is not None else None
     now = datetime.now(timezone.utc)
     run = AIAnalysisRun(
         appointment_id=appt.id,
         patient_id=appt.patient_id,
-        run_by_user_id=current_user.id,
+        run_by_user_id=current_doctor.id,
+        department=MODULE_TO_DEPARTMENT[module_name],
         module_type=module_name,
         ai_diagnosis=payload.ai_diagnosis,
         ai_confidence=payload.ai_confidence,
@@ -325,13 +350,13 @@ def save_ai_run(
         original_b64=payload.original_b64 or appt.image_data_b64,
         overlay_b64=payload.overlay_b64,
         masks_json=json.dumps(payload.masks or {}),
-        doctor_id=appt.doctor_id,
+        doctor_id=current_doctor.id,
         signoff_status="pending_review",
         created_at=now,
     )
     db.add(run)
 
-    if appt.status in {"pending", "assigned"}:
+    if appt.status in {"pending", "pending_assignment", "assigned"}:
         appt.status = "analyzed"
     appt.updated_at = now
 
@@ -343,7 +368,7 @@ def save_ai_run(
 @router.get("/{module_name}", response_class=HTMLResponse)
 def serve_workbench(
     module_name: str,
-    _user: User = Depends(require_role("doctor", "admin")),
+    _doctor: User = Depends(require_page_role("doctor")),
 ):
     path = WORKBENCH_HTML.get(module_name)
     if not path or not path.exists():

@@ -198,9 +198,9 @@ def test_full_clinical_flow_per_module(
     d_view = client.get(f"/api/appointments/{appt_id}", headers={"Authorization": f"Bearer {d_tok}"})
     assert d_view.status_code == 200 and d_view.json()["appointment"]["status"] == "assigned"
 
-    # 4. Doctor & Admin can open the workbench HTML; Patient cannot
+    # 4. ONLY assigned Doctor can open the workbench HTML; Admin and Patient get 403
     assert client.get(f"/ai/{module_type}", headers={"Authorization": f"Bearer {d_tok}"}).status_code == 200
-    assert client.get(f"/ai/{module_type}", headers={"Authorization": f"Bearer {a_tok}"}).status_code == 200
+    assert client.get(f"/ai/{module_type}", headers={"Authorization": f"Bearer {a_tok}"}).status_code == 403
     assert client.get(f"/ai/{module_type}", headers={"Authorization": f"Bearer {p_tok}"}).status_code == 403
 
     # 5. Doctor runs AI prediction proxy (mocked upstream HTTP) & saves run linked to patient & appointment
@@ -274,6 +274,12 @@ def test_full_clinical_flow_per_module(
     assert doctor_notes in rep_html.text
     assert "Medical Disclaimer" in rep_html.text
 
+    # Patient can download finalized report; Admin cannot view clinical report (403)
+    rep_dl = client.get(f"/reports/appointment/{appt_id}/download", headers={"Authorization": f"Bearer {p_tok}"})
+    assert rep_dl.status_code == 200
+    assert "attachment;" in rep_dl.headers.get("content-disposition", "")
+    assert client.get(f"/reports/api/by-appointment/{appt_id}", headers={"Authorization": f"Bearer {a_tok}"}).status_code == 403
+
 
 def test_missing_and_invalid_image_error_handling(client: TestClient):
     """Verify clear 400 error responses for missing, empty, invalid-type, and corrupted images."""
@@ -346,3 +352,213 @@ def test_missing_and_invalid_image_error_handling(client: TestClient):
         files={"image": ("malware.exe", b"MZ...", "application/octet-stream")},
     )
     assert r_bad_upload.status_code == 400
+
+
+def test_strict_rbac_separation_and_admin_crud(client: TestClient):
+    """Verify strict separation of Admin, Doctor, and Patient responsibilities + HTML/API 401/403 handling."""
+    a_tok = _login(client, "admin@hms.local", "Admin123!")["access_token"]
+    d_tok = _login(client, "dr.gyne@hms.local", "Doctor123!")["access_token"]
+    d_other_tok = _login(client, "dr.chest@hms.local", "Doctor123!")["access_token"]
+    p_tok = _login(client, "patient@hms.local", "Patient123!")["access_token"]
+    client.cookies.clear()  # Ensure anonymous checks below don't carry login cookies
+
+    # 1. Browser HTML routes redirect unauthenticated users (303) & render 403 Access Denied for wrong roles
+    r_anon_html = client.get("/admin/", headers={"Accept": "text/html"}, follow_redirects=False)
+    assert r_anon_html.status_code == 303
+    assert "/auth/login" in r_anon_html.headers["location"]
+
+    r_anon_api = client.get("/admin/api/doctors")
+    assert r_anon_api.status_code == 401
+
+    # Browser cookie wrong-role -> 403 HTML Access Denied
+    client.cookies.set("hms_token", client.post("/api/auth/login", json={"email": "patient@hms.local", "password": "Patient123!"}).json()["access_token"])
+    r_pat_admin_html = client.get("/admin/", headers={"Accept": "text/html"})
+    assert r_pat_admin_html.status_code == 403
+    assert "ACCESS DENIED" in r_pat_admin_html.text
+    client.cookies.clear()
+
+    # 2. Doctor & Patient are blocked from ALL Admin-only endpoints (403)
+    for tok in (d_tok, p_tok):
+        hdr = {"Authorization": f"Bearer {tok}"}
+        assert client.get("/admin/", headers=hdr).status_code == 403
+        assert client.get("/admin/api/doctors", headers=hdr).status_code == 403
+        assert client.get("/admin/api/patients", headers=hdr).status_code == 403
+        assert client.get("/admin/api/settings", headers=hdr).status_code == 403
+        assert client.put("/admin/api/settings", headers=hdr, json={"settings": {"hospital_name": "Hacked"}}).status_code == 403
+        assert client.post("/admin/api/doctors", headers=hdr, json={
+            "full_name": "Bad", "email": "bad@hms.local", "password": "Password123!", "department": "chest_xray"
+        }).status_code == 403
+
+    # 3. Admin is blocked from Doctor clinical routes & AI workbenches (403)
+    a_hdr = {"Authorization": f"Bearer {a_tok}"}
+    assert client.get("/doctor/", headers=a_hdr).status_code == 403
+    for mod in ("ovarian", "retina", "chest_xray"):
+        assert client.get(f"/ai/{mod}", headers=a_hdr).status_code == 403
+        assert client.post(f"/ai/{mod}/predict", headers=a_hdr).status_code == 403
+        assert client.post(f"/ai/{mod}/runs", headers=a_hdr, json={"appointment_id": 1, "ai_diagnosis": "Normal"}).status_code == 403
+    assert client.get("/reports/preview", headers=a_hdr).status_code == 403
+
+    # 4. Admin Doctor CRUD: create, edit department, deactivate (blocks login), reactivate, delete
+    c_doc = client.post("/admin/api/doctors", headers=a_hdr, json={
+        "full_name": "Dr. New Eye",
+        "email": "dr.neweye@hms.local",
+        "password": "Password123!",
+        "department": "diabetic_retinopathy",
+        "phone": "+92-300-1111111",
+    })
+    assert c_doc.status_code == 201
+    new_doc_id = c_doc.json()["doctor"]["id"]
+
+    u_doc = client.patch(f"/admin/api/doctors/{new_doc_id}", headers=a_hdr, json={
+        "department": "chest_xray", "full_name": "Dr. Updated Chest"
+    })
+    assert u_doc.status_code == 200
+    assert u_doc.json()["doctor"]["department"] == "chest_xray"
+
+    deact = client.patch(f"/admin/api/doctors/{new_doc_id}/status", headers=a_hdr, json={"is_active": False})
+    assert deact.status_code == 200 and deact.json()["doctor"]["is_active"] is False
+    assert client.post("/api/auth/login", json={"email": "dr.neweye@hms.local", "password": "Password123!"}).status_code == 403
+
+    # 5. Admin Patient CRUD + intake booking & doctor reassignment
+    c_pat = client.post("/admin/api/patients", headers=a_hdr, json={
+        "full_name": "Managed Patient", "email": "managed_p@hms.local", "password": "Password123!"
+    })
+    assert c_pat.status_code == 201
+    new_pat_id = c_pat.json()["patient"]["id"]
+    assert client.patch(f"/admin/api/patients/{new_pat_id}", headers=a_hdr, json={"phone": "03009999999"}).status_code == 200
+
+    # Unauthenticated walk-in intake booking -> pending_assignment -> Admin assigns dr.gyne
+    intake = client.post("/api/appointments/intake", data={
+        "patient_full_name": "Walkin Intake",
+        "patient_age": "35",
+        "patient_gender": "Female",
+        "patient_contact": "0321-5555555",
+        "department": "ovarian_tumor",
+        "preferred_date": "2026-12-31",
+        "chief_complaint": "Pelvic screening",
+    })
+    assert intake.status_code == 201
+    intake_id = intake.json()["appointment"]["id"]
+    assert intake.json()["appointment"]["status"] == "pending_assignment"
+
+    gyne_id = _login(client, "dr.gyne@hms.local", "Doctor123!")["user"]["id"]
+    chest_id = _login(client, "dr.chest@hms.local", "Doctor123!")["user"]["id"]
+    assert client.patch(f"/admin/api/appointments/{intake_id}/assign", headers=a_hdr, json={"doctor_id": gyne_id}).status_code == 200
+    # Reassign to chest doctor and verify dr.gyne loses access while dr.chest gains access
+    assert client.patch(f"/admin/api/appointments/{intake_id}/assign", headers=a_hdr, json={"doctor_id": chest_id}).status_code == 200
+    assert client.get(f"/api/appointments/{intake_id}", headers={"Authorization": f"Bearer {d_tok}"}).status_code == 403
+    assert client.get(f"/api/appointments/{intake_id}", headers={"Authorization": f"Bearer {d_other_tok}"}).status_code == 200
+
+    # Admin updates settings & deletes test doctor/patient cleanly
+    s_upd = client.put("/admin/api/settings", headers=a_hdr, json={"settings": {"hospital_name": "City AI Hospital"}})
+    assert s_upd.status_code == 200
+    assert any(s["key"] == "hospital_name" and s["value"] == "City AI Hospital" for s in s_upd.json()["settings"])
+    assert client.delete(f"/admin/api/doctors/{new_doc_id}", headers=a_hdr).status_code == 200
+    assert client.delete(f"/admin/api/patients/{new_pat_id}", headers=a_hdr).status_code == 200
+
+
+def test_book_appointment_intake_and_admin_doctor_flow(client: TestClient):
+    """Verify Book an Appointment page, new-patient account creation, Admin filtering, and Doctor isolation."""
+    # 1. Book an Appointment page and public doctors endpoint work
+    r_page = client.get("/appointments/book")
+    assert r_page.status_code == 200
+    assert "diabetic_retinopathy" in r_page.text
+    assert "ovarian_tumor" in r_page.text
+    assert "chest_xray" in r_page.text
+
+    r_docs = client.get("/api/appointments/doctors?department=diabetic_retinopathy")
+    assert r_docs.status_code == 200
+    docs = r_docs.json()["doctors"]
+    assert any(d["department"] == "diabetic_retinopathy" for d in docs)
+
+    # 2. New patient submits intake form without an account -> creates patient user + pending_assignment
+    png_bytes = _make_png_bytes()
+    r_intake = client.post(
+        "/api/appointments/intake",
+        data={
+            "patient_full_name": "Zainab Tariq",
+            "patient_age": "54",
+            "patient_gender": "Female",
+            "patient_contact": "+92-300-7777777",
+            "patient_email": "zainab_new@example.com",
+            "patient_password": "MyPassword123!",
+            "department": "diabetic_retinopathy",
+            "preferred_date": "2026-12-29",
+            "chief_complaint": "Blurry vision and floaters for 2 weeks",
+        },
+        files={"image": ("retina_intake.png", png_bytes, "image/png")},
+    )
+    assert r_intake.status_code == 201, r_intake.text
+    body = r_intake.json()
+    assert body["patient_account_created"] is True
+    appt = body["appointment"]
+    assert appt["status"] == "pending_assignment"
+    assert appt["department"] == "diabetic_retinopathy"
+    assert appt["module_type"] == "retina"
+    assert appt["patient_id"] is not None
+
+    # Newly created patient can sign in with their chosen password and see ONLY their appointment
+    p_login = _login(client, "zainab_new@example.com", "MyPassword123!")
+    assert p_login["user"]["role"] == "patient"
+    p_tok = p_login["access_token"]
+    client.cookies.clear()
+
+    # Subsequent booking with existing email links cleanly without creating duplicate user or leaking data
+    r_repeat = client.post(
+        "/api/appointments/intake",
+        data={
+            "patient_full_name": "Zainab Tariq",
+            "patient_age": "54",
+            "patient_gender": "Female",
+            "patient_contact": "+92-300-7777777",
+            "patient_email": "zainab_new@example.com",
+            "department": "chest_xray",
+            "preferred_date": "2026-12-30",
+            "chief_complaint": "Mild cough",
+        },
+    )
+    assert r_repeat.status_code == 201
+    assert r_repeat.json()["patient_account_created"] is False
+
+    # 3. Admin filters queue by department & status, then assigns specialist doctor -> assigned
+    a_tok = _login(client, "admin@hms.local", "Admin123!")["access_token"]
+    client.cookies.clear()
+    a_hdr = {"Authorization": f"Bearer {a_tok}"}
+
+    r_filtered = client.get(
+        "/admin/api/appointments?department=diabetic_retinopathy&status=pending_assignment",
+        headers=a_hdr,
+    )
+    assert r_filtered.status_code == 200
+    assert any(x["id"] == appt["id"] for x in r_filtered.json()["appointments"])
+
+    retina_doc_id = _login(client, "dr.retina@hms.local", "Doctor123!")["user"]["id"]
+    client.cookies.clear()
+    r_assign = client.patch(
+        f"/admin/api/appointments/{appt['id']}/assign",
+        headers=a_hdr,
+        json={"doctor_id": retina_doc_id},
+    )
+    assert r_assign.status_code == 200
+    assert r_assign.json()["appointment"]["status"] == "assigned"
+
+    # 4. Doctor Panel API shows ONLY appointments assigned to dr.retina (not Zainab's chest_xray case)
+    d_ret_tok = _login(client, "dr.retina@hms.local", "Doctor123!")["access_token"]
+    d_chest_tok = _login(client, "dr.chest@hms.local", "Doctor123!")["access_token"]
+    client.cookies.clear()
+
+    ret_appts = client.get("/api/appointments/", headers={"Authorization": f"Bearer {d_ret_tok}"}).json()["appointments"]
+    chest_appts = client.get("/api/appointments/", headers={"Authorization": f"Bearer {d_chest_tok}"}).json()["appointments"]
+    assert any(x["id"] == appt["id"] for x in ret_appts)
+    assert not any(x["id"] == appt["id"] for x in chest_appts)
+
+    # Patient sees updated assigned status & can open /patient/ workspace (Admin/Doctor blocked with 403)
+    assert client.get("/patient/", headers={"Authorization": f"Bearer {p_tok}"}).status_code == 200
+    assert client.get("/patient/", headers=a_hdr).status_code == 403
+    assert client.get("/patient/", headers={"Authorization": f"Bearer {d_ret_tok}"}).status_code == 403
+    p_appts = client.get("/api/appointments/", headers={"Authorization": f"Bearer {p_tok}"}).json()["appointments"]
+    mine = [x for x in p_appts if x["id"] == appt["id"]][0]
+    assert mine["status"] == "assigned"
+    assert mine["doctor_name"] == "Dr. Bilal Raza"
+
+

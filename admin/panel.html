@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>HMS Admin Panel</title>
+  <title>HMS Admin Operations Console</title>
   <link rel="stylesheet" href="/ai/hms_theme.css" />
 </head>
 <body class="bg-slate-50 text-slate-900 font-sans antialiased min-h-screen flex flex-col">
@@ -12,8 +12,8 @@
       <div class="flex items-center gap-3">
         <div class="w-9 h-9 rounded-xl bg-indigoMed-800 text-white flex items-center justify-center font-bold text-sm">A</div>
         <div>
-          <h1 class="text-base font-bold text-slate-900">Hospital Admin Operations Panel</h1>
-          <p class="text-xs text-slate-500">Signed in as <span class="font-semibold text-slate-800">__ADMIN_NAME__</span> (Admin)</p>
+          <h1 class="text-base font-bold text-slate-900">Hospital Admin Operations Console</h1>
+          <p class="text-xs text-slate-500">Signed in as <span class="font-semibold text-slate-800">__ADMIN_NAME__</span> (Administrator — Users, Triage &amp; Settings)</p>
         </div>
       </div>
       <div class="flex items-center gap-2">
@@ -24,94 +24,129 @@
   </header>
 
   <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
-    <!-- AI Workbench Launcher -->
-    <section class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-4">
-      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-        <div>
-          <h2 class="text-sm font-bold text-slate-900">AI Diagnostic Workbenches (Admin Access)</h2>
-          <p class="text-xs text-slate-500 mt-1">All three standalone HTML workbenches are mounted as isolated modules inside <code class="font-mono">ai_modules/</code>.</p>
-        </div>
-        <button id="closeAdminEmbedBtn" type="button" class="hidden px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-300 text-slate-700 hover:bg-slate-50">
-          Close Embedded Workbench
-        </button>
-      </div>
-      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div class="p-4 rounded-xl border border-tealmed-200 bg-tealmed-50 space-y-2">
-          <div class="text-xs font-mono font-semibold text-tealmed-700">MODULE 01</div>
-          <div class="text-sm font-bold text-slate-900">Ovarian Tumor Workbench</div>
-          <div class="text-xs text-slate-600">Ultrasound classification &amp; segmentation</div>
-          <div class="flex items-center gap-2 pt-1">
-            <a href="/ai/ovarian" class="px-2.5 py-1 rounded-lg bg-tealmed-700 text-white text-xs font-semibold">Open Full</a>
-            <button type="button" data-embed-url="/ai/ovarian" class="admin-embed-btn px-2.5 py-1 rounded-lg bg-white border border-tealmed-200 text-tealmed-800 text-xs font-semibold">Embed Here</button>
+    <!-- Admin Section Tabs -->
+    <div class="flex flex-wrap gap-2 border-b border-slate-200 pb-3">
+      <button type="button" data-admin-tab="appointments" class="admin-tab px-4 py-2 rounded-xl text-xs font-bold bg-indigoMed-700 text-white">Appointments &amp; Triage</button>
+      <button type="button" data-admin-tab="doctors" class="admin-tab px-4 py-2 rounded-xl text-xs font-semibold bg-white border border-slate-200 text-slate-700">Doctors Management</button>
+      <button type="button" data-admin-tab="patients" class="admin-tab px-4 py-2 rounded-xl text-xs font-semibold bg-white border border-slate-200 text-slate-700">Patients Management</button>
+      <button type="button" data-admin-tab="settings" class="admin-tab px-4 py-2 rounded-xl text-xs font-semibold bg-white border border-slate-200 text-slate-700">System Settings</button>
+    </div>
+
+    <div id="adminFeedback" class="hidden p-3 rounded-xl text-xs font-medium border"></div>
+
+    <!-- TAB 1: Appointment Triage & Doctor Assignment -->
+    <section id="panel-appointments" class="admin-panel space-y-5">
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3">
+          <div>
+            <h2 class="text-sm font-bold text-slate-900">Appointment Queue &amp; Doctor Assignment</h2>
+            <p class="text-xs text-slate-500 mt-0.5">Assign or reassign cases to active department specialists. Clinical scans and AI reports remain restricted to assigned doctors and patients.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <select id="filterDept" class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs text-slate-800">
+              <option value="">All Departments</option>
+              <option value="diabetic_retinopathy">Diabetic Retinopathy</option>
+              <option value="ovarian_tumor">Ovarian Tumor</option>
+              <option value="chest_xray">Chest X-Ray</option>
+            </select>
+            <select id="filterStatus" class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs text-slate-800">
+              <option value="">All Statuses</option>
+              <option value="pending_assignment">pending_assignment</option>
+              <option value="pending">pending</option>
+              <option value="assigned">assigned</option>
+              <option value="analyzed">analyzed</option>
+              <option value="signed_off">signed_off</option>
+              <option value="completed">completed</option>
+              <option value="cancelled">cancelled</option>
+            </select>
+            <button id="refreshAllBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200">
+              Refresh Queue
+            </button>
           </div>
         </div>
-        <div class="p-4 rounded-xl border border-cobalt-200 bg-cobalt-50 space-y-2">
-          <div class="text-xs font-mono font-semibold text-cobalt-700">MODULE 02</div>
-          <div class="text-sm font-bold text-slate-900">RetinaAI DR Workbench</div>
-          <div class="text-xs text-slate-600">ICDR grading &amp; 4-class lesion masks</div>
-          <div class="flex items-center gap-2 pt-1">
-            <a href="/ai/retina" class="px-2.5 py-1 rounded-lg bg-cobalt-700 text-white text-xs font-semibold">Open Full</a>
-            <button type="button" data-embed-url="/ai/retina" class="admin-embed-btn px-2.5 py-1 rounded-lg bg-white border border-cobalt-200 text-cobalt-800 text-xs font-semibold">Embed Here</button>
-          </div>
+        <div id="appointmentsTable" class="space-y-3">
+          <p class="text-xs text-slate-500">Loading appointments...</p>
         </div>
-        <div class="p-4 rounded-xl border border-indigoMed-200 bg-indigoMed-50 space-y-2">
-          <div class="text-xs font-mono font-semibold text-indigoMed-700">MODULE 03</div>
-          <div class="text-sm font-bold text-slate-900">Chest X-Ray Workbench</div>
-          <div class="text-xs text-slate-600">CLAHE + COVID-19 / Pneumothorax masks</div>
-          <div class="flex items-center gap-2 pt-1">
-            <a href="/ai/chest_xray" class="px-2.5 py-1 rounded-lg bg-indigoMed-700 text-white text-xs font-semibold">Open Full</a>
-            <button type="button" data-embed-url="/ai/chest_xray" class="admin-embed-btn px-2.5 py-1 rounded-lg bg-white border border-indigoMed-200 text-indigoMed-800 text-xs font-semibold">Embed Here</button>
-          </div>
-        </div>
-      </div>
-      <div id="adminEmbedWrap" class="hidden rounded-xl overflow-hidden border border-slate-300 bg-white">
-        <iframe id="adminEmbedFrame" src="about:blank" title="Embedded AI Workbench" style="width:100%;height:780px;border:0;"></iframe>
       </div>
     </section>
 
-    <!-- Pending Booking Queue & Doctor Assignment -->
-    <section class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-4">
-      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3">
-        <div>
-          <h2 class="text-sm font-bold text-slate-900">Pending Booking Requests &amp; Doctor Assignment</h2>
-          <p class="text-xs text-slate-500 mt-0.5">Suggesting a doctor immediately assigns the case and notifies patient &amp; doctor status views.</p>
-        </div>
-        <button id="refreshBookingsBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200">
-          Refresh Queue
-        </button>
+    <!-- TAB 2: Doctors Management -->
+    <section id="panel-doctors" class="admin-panel hidden space-y-5">
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-4">
+        <h2 class="text-sm font-bold text-slate-900">Add New Doctor</h2>
+        <form id="createDoctorForm" class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <input id="docName" type="text" required placeholder="Full Name (e.g. Dr. Nadia)" class="px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white" />
+          <input id="docEmail" type="email" required placeholder="Email (doctor@hms.local)" class="px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white" />
+          <input id="docPassword" type="password" required minlength="6" placeholder="Initial Password (min 6 chars)" class="px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white" />
+          <select id="docDepartment" class="px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white">
+            <option value="diabetic_retinopathy">Retina / Diabetic Retinopathy</option>
+            <option value="ovarian_tumor">Ovarian Tumor</option>
+            <option value="chest_xray">Chest X-Ray</option>
+          </select>
+          <input id="docSpecialty" type="text" placeholder="Specialty label (optional)" class="px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white" />
+          <input id="docPhone" type="text" placeholder="Phone (optional)" class="px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white" />
+          <div class="sm:col-span-3">
+            <button type="submit" class="px-4 py-2 rounded-xl bg-tealmed-700 hover:bg-tealmed-800 text-white text-xs font-semibold">Create Doctor Account</button>
+          </div>
+        </form>
       </div>
 
-      <div id="adminFeedback" class="hidden p-3 rounded-xl text-xs font-medium border"></div>
-      <div id="pendingBookingsList" class="space-y-3">
-        <p class="text-xs text-slate-500">Loading booking requests...</p>
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-3">
+        <h2 class="text-sm font-bold text-slate-900">Registered Doctors</h2>
+        <div id="doctorsList" class="space-y-3"></div>
       </div>
     </section>
 
-    <!-- All Appointments Overview -->
-    <section class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-4">
-      <h2 class="text-sm font-bold text-slate-900">Assigned &amp; Completed Appointments</h2>
-      <div id="allAppointmentsList" class="space-y-3">
-        <p class="text-xs text-slate-500">Loading appointments...</p>
+    <!-- TAB 3: Patients Management -->
+    <section id="panel-patients" class="admin-panel hidden space-y-5">
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-4">
+        <h2 class="text-sm font-bold text-slate-900">Register New Patient</h2>
+        <form id="createPatientForm" class="grid grid-cols-1 sm:grid-cols-4 gap-3">
+          <input id="patName" type="text" required placeholder="Patient Full Name" class="px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white" />
+          <input id="patEmail" type="email" required placeholder="Email Address" class="px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white" />
+          <input id="patPhone" type="text" placeholder="Phone (optional)" class="px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white" />
+          <input id="patPassword" type="password" required minlength="6" placeholder="Password (min 6 chars)" class="px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white" />
+          <div class="sm:col-span-4">
+            <button type="submit" class="px-4 py-2 rounded-xl bg-cobalt-700 hover:bg-cobalt-800 text-white text-xs font-semibold">Create Patient Account</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-3">
+        <h2 class="text-sm font-bold text-slate-900">Registered Patients</h2>
+        <div id="patientsList" class="space-y-3"></div>
+      </div>
+    </section>
+
+    <!-- TAB 4: System Settings -->
+    <section id="panel-settings" class="admin-panel hidden">
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-4">
+        <h2 class="text-sm font-bold text-slate-900">Hospital Application Settings</h2>
+        <form id="settingsForm" class="space-y-3">
+          <div id="settingsFields" class="space-y-3"></div>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-indigoMed-700 hover:bg-indigoMed-800 text-white text-xs font-semibold">Save Settings</button>
+        </form>
       </div>
     </section>
   </main>
 
   <script>
     (function () {
-      let doctorsList = [];
+      let doctors = [];
+      let patients = [];
+      let appointments = [];
+      let settings = [];
 
-      const MODULE_LABELS = {
-        ovarian: 'Ovarian Ultrasound',
-        retina: 'RetinaAI Fundus (DR)',
+      const DEPT_LABELS = {
+        diabetic_retinopathy: 'Retina / Diabetic Retinopathy',
+        ovarian_tumor: 'Ovarian Tumor',
         chest_xray: 'Chest X-Ray'
       };
 
-      const STATUS_STYLES = {
-        pending: 'bg-amber-50 text-amber-800 border-amber-200',
-        assigned: 'bg-cobalt-50 text-cobalt-800 border-cobalt-200',
-        analyzed: 'bg-indigoMed-50 text-indigoMed-800 border-indigoMed-200',
-        signed_off: 'bg-emerald-50 text-emerald-800 border-emerald-200'
-      };
+      function esc(str) {
+        return String(str || '')
+          .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      }
 
       function showFeedback(msg, ok) {
         const box = document.getElementById('adminFeedback');
@@ -121,144 +156,327 @@
           : 'p-3 rounded-xl text-xs font-medium border bg-rose-50 text-rose-800 border-rose-200';
       }
 
-      function suggestDoctorId(moduleType) {
-        if (!doctorsList.length) return '';
-        const matchKey = moduleType === 'ovarian' ? 'gyne' : moduleType === 'retina' ? 'ophthalm' : 'pulmon';
-        const match = doctorsList.find((d) => (d.specialty || '').toLowerCase().includes(matchKey));
-        return match ? match.id : doctorsList[0].id;
-      }
-
-      function escapeHtml(str) {
-        return String(str || '')
-          .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-      }
-
-      async function loadDashboard() {
-        const [docRes, apptRes] = await Promise.all([
-          fetch('/api/auth/doctors'),
-          fetch('/api/appointments/?include_image=true')
-        ]);
-        if (docRes.ok) {
-          doctorsList = (await docRes.json()).doctors || [];
-        }
-        if (!apptRes.ok) {
-          showFeedback('Failed to load appointments.', false);
-          return;
-        }
-        const appts = (await apptRes.json()).appointments || [];
-        renderAppointments(appts);
-      }
-
-      function renderAppointments(appts) {
-        const pending = appts.filter((a) => a.status === 'pending');
-        const others = appts.filter((a) => a.status !== 'pending');
-
-        const pendingEl = document.getElementById('pendingBookingsList');
-        if (!pending.length) {
-          pendingEl.innerHTML = '<p class="text-xs text-slate-500 p-3 rounded-xl bg-slate-50 border border-slate-200">No pending booking requests right now.</p>';
-        } else {
-          pendingEl.innerHTML = pending.map((a) => {
-            const suggestedId = suggestDoctorId(a.module_type);
-            const options = doctorsList.map((d) =>
-              `<option value="${d.id}" ${d.id === suggestedId ? 'selected' : ''}>${escapeHtml(d.full_name)} (${escapeHtml(d.specialty || 'Doctor')})</option>`
-            ).join('');
-
-            return `
-              <div class="p-4 rounded-xl border border-slate-200 bg-slate-50/70 flex flex-col md:flex-row md:items-center justify-between gap-4">
-                <div class="flex items-start gap-3 min-w-0">
-                  ${a.image_data_b64
-                    ? `<img src="${a.image_data_b64}" alt="Scan" class="w-16 h-16 rounded-lg object-contain bg-slate-950 border border-slate-200 shrink-0" />`
-                    : `<div class="w-16 h-16 rounded-lg bg-slate-200 flex items-center justify-center text-[10px] font-mono text-slate-500 shrink-0">NO IMG</div>`}
-                  <div class="min-w-0">
-                    <div class="flex items-center gap-2 flex-wrap">
-                      <span class="text-sm font-bold text-slate-900">${escapeHtml(a.patient_name)}</span>
-                      <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold border ${STATUS_STYLES[a.status] || ''}">PENDING</span>
-                      <span class="px-2 py-0.5 rounded-md text-[11px] font-mono bg-white border border-slate-200 text-slate-700">${escapeHtml(MODULE_LABELS[a.module_type] || a.module_type)}</span>
-                    </div>
-                    <p class="text-xs text-slate-600 mt-1">Preferred Date: <span class="font-mono font-semibold">${escapeHtml(a.preferred_date)}</span> • Appointment #${a.id}</p>
-                    <p class="text-xs text-slate-500 mt-0.5">${escapeHtml(a.symptoms_notes || 'No notes provided.')}</p>
-                  </div>
-                </div>
-
-                <div class="flex items-center gap-2 shrink-0">
-                  <select data-select-appt="${a.id}" class="px-2.5 py-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-800">
-                    ${options}
-                  </select>
-                  <button type="button" data-assign-btn="${a.id}"
-                          class="px-3 py-2 rounded-lg bg-indigoMed-700 hover:bg-indigoMed-800 text-white text-xs font-semibold whitespace-nowrap">
-                    Suggest &amp; Assign
-                  </button>
-                </div>
-              </div>
-            `;
-          }).join('');
-
-          document.querySelectorAll('[data-assign-btn]').forEach((btn) => {
-            btn.addEventListener('click', async () => {
-              const apptId = btn.dataset.assignBtn;
-              const sel = document.querySelector(`[data-select-appt="${apptId}"]`);
-              const doctorId = Number(sel.value);
-              const res = await fetch(`/api/appointments/${apptId}/assign`, {
-                method: 'PATCH',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ doctor_id: doctorId })
-              });
-              const data = await res.json();
-              if (!res.ok) {
-                showFeedback(data.detail || 'Failed to assign doctor.', false);
-                return;
-              }
-              showFeedback(`Appointment #${apptId} assigned to ${data.appointment.doctor_name}.`, true);
-              await loadDashboard();
-            });
-          });
-        }
-
-        const allEl = document.getElementById('allAppointmentsList');
-        if (!others.length) {
-          allEl.innerHTML = '<p class="text-xs text-slate-500 p-3 rounded-xl bg-slate-50 border border-slate-200">No assigned appointments yet.</p>';
-        } else {
-          allEl.innerHTML = others.map((a) => `
-            <div class="p-3.5 rounded-xl border border-slate-200 bg-white flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div>
-                <div class="flex items-center gap-2 flex-wrap">
-                  <span class="text-xs font-bold text-slate-900">#${a.id} • ${escapeHtml(a.patient_name)}</span>
-                  <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold border ${STATUS_STYLES[a.status] || ''}">${escapeHtml(a.status.toUpperCase())}</span>
-                  <span class="text-[11px] font-mono text-slate-500">${escapeHtml(MODULE_LABELS[a.module_type] || a.module_type)}</span>
-                </div>
-                <p class="text-xs text-slate-600 mt-1">Assigned Doctor: <span class="font-semibold text-slate-800">${escapeHtml(a.doctor_name || 'Unassigned')}</span> • Date: ${escapeHtml(a.preferred_date)}</p>
-              </div>
-              <a href="/ai/${escapeHtml(a.module_type)}?appointment_id=${a.id}"
-                 class="px-3 py-1.5 rounded-lg border border-indigoMed-200 bg-indigoMed-50 hover:bg-indigoMed-100 text-indigoMed-800 text-xs font-semibold text-center">
-                Open Workbench
-              </a>
-            </div>
-          `).join('');
-        }
-      }
-
-      document.querySelectorAll('.admin-embed-btn').forEach((btn) => {
+      document.querySelectorAll('.admin-tab').forEach((btn) => {
         btn.addEventListener('click', () => {
-          document.getElementById('adminEmbedFrame').src = btn.dataset.embedUrl;
-          document.getElementById('adminEmbedWrap').classList.remove('hidden');
-          document.getElementById('closeAdminEmbedBtn').classList.remove('hidden');
+          const tab = btn.dataset.adminTab;
+          document.querySelectorAll('.admin-tab').forEach((b) => {
+            b.className = 'admin-tab px-4 py-2 rounded-xl text-xs font-semibold bg-white border border-slate-200 text-slate-700';
+          });
+          btn.className = 'admin-tab px-4 py-2 rounded-xl text-xs font-bold bg-indigoMed-700 text-white';
+          document.querySelectorAll('.admin-panel').forEach((p) => p.classList.add('hidden'));
+          document.getElementById(`panel-${tab}`).classList.remove('hidden');
         });
       });
 
-      document.getElementById('closeAdminEmbedBtn').addEventListener('click', () => {
-        document.getElementById('adminEmbedFrame').src = 'about:blank';
-        document.getElementById('adminEmbedWrap').classList.add('hidden');
-        document.getElementById('closeAdminEmbedBtn').classList.add('hidden');
+      async function loadAll() {
+        const deptFilter = document.getElementById('filterDept').value;
+        const statusFilter = document.getElementById('filterStatus').value;
+        const params = new URLSearchParams();
+        if (deptFilter) params.set('department', deptFilter);
+        if (statusFilter) params.set('status', statusFilter);
+        const apptUrl = `/admin/api/appointments${params.toString() ? '?' + params.toString() : ''}`;
+
+        const [dRes, pRes, aRes, sRes] = await Promise.all([
+          fetch('/admin/api/doctors'),
+          fetch('/admin/api/patients'),
+          fetch(apptUrl),
+          fetch('/admin/api/settings')
+        ]);
+        if (dRes.ok) doctors = (await dRes.json()).doctors || [];
+        if (pRes.ok) patients = (await pRes.json()).patients || [];
+        if (aRes.ok) appointments = (await aRes.json()).appointments || [];
+        if (sRes.ok) settings = (await sRes.json()).settings || [];
+        renderAppointments();
+        renderDoctors();
+        renderPatients();
+        renderSettings();
+      }
+
+      function renderAppointments() {
+        const activeDocs = doctors.filter((d) => d.is_active);
+        const el = document.getElementById('appointmentsTable');
+        if (!appointments.length) {
+          el.innerHTML = '<p class="text-xs text-slate-500">No appointments yet.</p>';
+          return;
+        }
+        el.innerHTML = appointments.map((a) => {
+          const matchingDoc = activeDocs.find((d) => d.department === a.department);
+          const preselectId = a.assigned_doctor_id || a.preferred_doctor_id || (matchingDoc ? matchingDoc.id : '');
+          const options = activeDocs.map((d) =>
+            `<option value="${d.id}" ${d.id === preselectId ? 'selected' : ''}>${esc(d.full_name)} (${esc(DEPT_LABELS[d.department] || d.department || 'General')})</option>`
+          ).join('');
+          return `
+            <div class="p-4 rounded-xl border border-slate-200 bg-slate-50/70 flex flex-col md:flex-row md:items-center justify-between gap-4">
+              <div class="min-w-0">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span class="text-sm font-bold text-slate-900">#${a.id} • ${esc(a.patient_name)}</span>
+                  <span class="px-2 py-0.5 rounded-full text-[11px] font-mono font-semibold border border-slate-300 bg-white">${esc(a.status.toUpperCase())}</span>
+                  <span class="px-2 py-0.5 rounded-md text-[11px] font-mono bg-indigoMed-50 text-indigoMed-800 border border-indigoMed-200">${esc(DEPT_LABELS[a.department] || a.department)}</span>
+                </div>
+                <p class="text-xs text-slate-600 mt-1">
+                  Date: <span class="font-mono">${esc(a.preferred_date)}</span> •
+                  ${a.patient_age ? `Age/Gender: ${esc(a.patient_age)}/${esc(a.patient_gender || '—')} • ` : ''}
+                  Contact: ${esc(a.patient_contact || a.patient_email || '—')} •
+                  ${a.preferred_doctor_name ? `Preferred: ${esc(a.preferred_doctor_name)} • ` : ''}
+                  Assigned: <strong>${esc(a.doctor_name || 'Unassigned')}</strong> •
+                  Scan: ${a.has_image ? 'Yes' : 'No'}
+                </p>
+                <p class="text-xs text-slate-500 mt-0.5">${esc(a.chief_complaint || 'No chief complaint provided.')}</p>
+              </div>
+              <div class="flex items-center gap-2 flex-wrap shrink-0">
+                <select data-assign-doc="${a.id}" class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs">${options}</select>
+                <button type="button" data-assign-btn="${a.id}" class="px-3 py-1.5 rounded-lg bg-indigoMed-700 hover:bg-indigoMed-800 text-white text-xs font-semibold">${a.assigned_doctor_id ? 'Reassign' : 'Assign'}</button>
+                <button type="button" data-cancel-appt="${a.id}" class="px-2.5 py-1.5 rounded-lg border border-rose-200 bg-white text-rose-700 text-xs font-semibold">Cancel</button>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        document.querySelectorAll('[data-assign-btn]').forEach((btn) => {
+          btn.addEventListener('click', async () => {
+            const id = btn.dataset.assignBtn;
+            const docId = Number(document.querySelector(`[data-assign-doc="${id}"]`).value);
+            const r = await fetch(`/admin/api/appointments/${id}/assign`, {
+              method: 'PATCH',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ doctor_id: docId })
+            });
+            const data = await r.json();
+            if (!r.ok) return showFeedback(data.detail || 'Assignment failed.', false);
+            showFeedback(`Appointment #${id} assigned to ${data.appointment.doctor_name}.`, true);
+            await loadAll();
+          });
+        });
+
+        document.querySelectorAll('[data-cancel-appt]').forEach((btn) => {
+          btn.addEventListener('click', async () => {
+            const id = btn.dataset.cancelAppt;
+            const r = await fetch(`/admin/api/appointments/${id}/status`, {
+              method: 'PATCH',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ status: 'cancelled' })
+            });
+            const data = await r.json();
+            if (!r.ok) return showFeedback(data.detail || 'Cancel failed.', false);
+            showFeedback(`Appointment #${id} marked cancelled.`, true);
+            await loadAll();
+          });
+        });
+      }
+
+      function renderDoctors() {
+        const el = document.getElementById('doctorsList');
+        el.innerHTML = doctors.map((d) => `
+          <div class="p-3.5 rounded-xl border border-slate-200 bg-slate-50 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="grid grid-cols-1 sm:grid-cols-4 gap-2 flex-1">
+              <input type="text" data-doc-name="${d.id}" value="${esc(d.full_name)}" placeholder="Full name" class="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs bg-white" />
+              <input type="email" data-doc-email="${d.id}" value="${esc(d.email)}" placeholder="Email" class="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs bg-white" />
+              <select data-doc-dept="${d.id}" class="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs bg-white">
+                <option value="diabetic_retinopathy" ${d.department === 'diabetic_retinopathy' ? 'selected' : ''}>Diabetic Retinopathy</option>
+                <option value="ovarian_tumor" ${d.department === 'ovarian_tumor' ? 'selected' : ''}>Ovarian Tumor</option>
+                <option value="chest_xray" ${d.department === 'chest_xray' ? 'selected' : ''}>Chest X-Ray</option>
+              </select>
+              <input type="text" data-doc-phone="${d.id}" value="${esc(d.phone || '')}" placeholder="Phone" class="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs bg-white" />
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              <span class="text-[11px] font-mono px-2 py-0.5 rounded-full border ${d.is_active ? 'bg-emerald-50 text-emerald-800 border-emerald-200' : 'bg-slate-200 text-slate-600 border-slate-300'}">${d.is_active ? 'ACTIVE' : 'INACTIVE'}</span>
+              <button type="button" data-save-doc="${d.id}" class="px-2.5 py-1.5 rounded-lg bg-tealmed-700 text-white text-xs font-semibold">Save</button>
+              <button type="button" data-toggle-doc="${d.id}" data-active="${d.is_active}" class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-semibold">${d.is_active ? 'Deactivate' : 'Activate'}</button>
+              <button type="button" data-del-doc="${d.id}" class="px-2.5 py-1.5 rounded-lg border border-rose-200 bg-white text-rose-700 text-xs font-semibold">Delete</button>
+            </div>
+          </div>
+        `).join('');
+
+        document.querySelectorAll('[data-save-doc]').forEach((btn) => {
+          btn.addEventListener('click', async () => {
+            const id = btn.dataset.saveDoc;
+            const r = await fetch(`/admin/api/doctors/${id}`, {
+              method: 'PATCH',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                full_name: document.querySelector(`[data-doc-name="${id}"]`).value,
+                email: document.querySelector(`[data-doc-email="${id}"]`).value,
+                department: document.querySelector(`[data-doc-dept="${id}"]`).value,
+                phone: document.querySelector(`[data-doc-phone="${id}"]`).value
+              })
+            });
+            const data = await r.json();
+            if (!r.ok) return showFeedback(data.detail || 'Update failed.', false);
+            showFeedback(`Updated doctor #${id}.`, true);
+            await loadAll();
+          });
+        });
+
+        document.querySelectorAll('[data-toggle-doc]').forEach((btn) => {
+          btn.addEventListener('click', async () => {
+            const id = btn.dataset.toggleDoc;
+            const next = btn.dataset.active !== 'true';
+            const r = await fetch(`/admin/api/doctors/${id}/status`, {
+              method: 'PATCH',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ is_active: next })
+            });
+            if (r.ok) {
+              showFeedback(`Doctor #${id} ${next ? 'activated' : 'deactivated'}.`, true);
+              await loadAll();
+            }
+          });
+        });
+
+        document.querySelectorAll('[data-del-doc]').forEach((btn) => {
+          btn.addEventListener('click', async () => {
+            const id = btn.dataset.delDoc;
+            const r = await fetch(`/admin/api/doctors/${id}`, { method: 'DELETE' });
+            if (r.ok) {
+              showFeedback(`Doctor #${id} deleted.`, true);
+              await loadAll();
+            }
+          });
+        });
+      }
+
+      function renderPatients() {
+        const el = document.getElementById('patientsList');
+        el.innerHTML = patients.map((p) => `
+          <div class="p-3.5 rounded-xl border border-slate-200 bg-slate-50 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 flex-1">
+              <input type="text" data-pat-name="${p.id}" value="${esc(p.full_name)}" class="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs bg-white" />
+              <input type="email" data-pat-email="${p.id}" value="${esc(p.email)}" class="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs bg-white" />
+              <input type="text" data-pat-phone="${p.id}" value="${esc(p.phone || '')}" placeholder="Phone" class="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs bg-white" />
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              <span class="text-[11px] font-mono px-2 py-0.5 rounded-full border ${p.is_active ? 'bg-emerald-50 text-emerald-800 border-emerald-200' : 'bg-slate-200 text-slate-600 border-slate-300'}">${p.is_active ? 'ACTIVE' : 'INACTIVE'}</span>
+              <button type="button" data-save-pat="${p.id}" class="px-2.5 py-1.5 rounded-lg bg-cobalt-700 text-white text-xs font-semibold">Save</button>
+              <button type="button" data-toggle-pat="${p.id}" data-active="${p.is_active}" class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-semibold">${p.is_active ? 'Deactivate' : 'Activate'}</button>
+              <button type="button" data-del-pat="${p.id}" class="px-2.5 py-1.5 rounded-lg border border-rose-200 bg-white text-rose-700 text-xs font-semibold">Delete</button>
+            </div>
+          </div>
+        `).join('');
+
+        document.querySelectorAll('[data-toggle-pat]').forEach((btn) => {
+          btn.addEventListener('click', async () => {
+            const id = btn.dataset.togglePat;
+            const next = btn.dataset.active !== 'true';
+            const r = await fetch(`/admin/api/patients/${id}`, {
+              method: 'PATCH',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ is_active: next })
+            });
+            if (r.ok) {
+              showFeedback(`Patient #${id} ${next ? 'activated' : 'deactivated'}.`, true);
+              await loadAll();
+            }
+          });
+        });
+
+        document.querySelectorAll('[data-save-pat]').forEach((btn) => {
+          btn.addEventListener('click', async () => {
+            const id = btn.dataset.savePat;
+            const r = await fetch(`/admin/api/patients/${id}`, {
+              method: 'PATCH',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                full_name: document.querySelector(`[data-pat-name="${id}"]`).value,
+                email: document.querySelector(`[data-pat-email="${id}"]`).value,
+                phone: document.querySelector(`[data-pat-phone="${id}"]`).value
+              })
+            });
+            const data = await r.json();
+            if (!r.ok) return showFeedback(data.detail || 'Update failed.', false);
+            showFeedback(`Updated patient #${id}.`, true);
+            await loadAll();
+          });
+        });
+
+        document.querySelectorAll('[data-del-pat]').forEach((btn) => {
+          btn.addEventListener('click', async () => {
+            const id = btn.dataset.delPat;
+            const r = await fetch(`/admin/api/patients/${id}`, { method: 'DELETE' });
+            if (r.ok) {
+              showFeedback(`Patient #${id} deleted.`, true);
+              await loadAll();
+            }
+          });
+        });
+      }
+
+      function renderSettings() {
+        const el = document.getElementById('settingsFields');
+        el.innerHTML = settings.map((s) => `
+          <div class="p-3 rounded-xl border border-slate-200 bg-slate-50 space-y-1">
+            <label class="block text-xs font-mono font-bold text-slate-800">${esc(s.key)}</label>
+            <p class="text-[11px] text-slate-500">${esc(s.description || '')}</p>
+            <input type="text" data-setting-key="${esc(s.key)}" value="${esc(s.value)}" class="w-full px-3 py-1.5 rounded-lg border border-slate-300 text-xs bg-white" />
+          </div>
+        `).join('');
+      }
+
+      document.getElementById('createDoctorForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const r = await fetch('/admin/api/doctors', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            full_name: document.getElementById('docName').value,
+            email: document.getElementById('docEmail').value,
+            password: document.getElementById('docPassword').value,
+            department: document.getElementById('docDepartment').value,
+            specialty: document.getElementById('docSpecialty').value || null,
+            phone: document.getElementById('docPhone').value || null
+          })
+        });
+        const data = await r.json();
+        if (!r.ok) return showFeedback(data.detail || 'Doctor creation failed.', false);
+        e.target.reset();
+        showFeedback(`Doctor ${data.doctor.full_name} created.`, true);
+        await loadAll();
       });
 
-      document.getElementById('refreshBookingsBtn').addEventListener('click', loadDashboard);
+      document.getElementById('createPatientForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const r = await fetch('/admin/api/patients', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            full_name: document.getElementById('patName').value,
+            email: document.getElementById('patEmail').value,
+            phone: document.getElementById('patPhone').value || null,
+            password: document.getElementById('patPassword').value
+          })
+        });
+        const data = await r.json();
+        if (!r.ok) return showFeedback(data.detail || 'Patient creation failed.', false);
+        e.target.reset();
+        showFeedback(`Patient ${data.patient.full_name} created.`, true);
+        await loadAll();
+      });
+
+      document.getElementById('settingsForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const payload = {};
+        document.querySelectorAll('[data-setting-key]').forEach((inp) => {
+          payload[inp.dataset.settingKey] = inp.value;
+        });
+        const r = await fetch('/admin/api/settings', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ settings: payload })
+        });
+        if (!r.ok) return showFeedback('Failed to update settings.', false);
+        showFeedback('System settings saved.', true);
+        await loadAll();
+      });
+
+      document.getElementById('filterDept').addEventListener('change', loadAll);
+      document.getElementById('filterStatus').addEventListener('change', loadAll);
+      document.getElementById('refreshAllBtn').addEventListener('click', loadAll);
       document.getElementById('logoutBtn').addEventListener('click', async () => {
         await fetch('/api/auth/logout', { method: 'POST' });
         localStorage.removeItem('hms_user');
         window.location.href = '/auth/login';
       });
 
-      loadDashboard();
+      loadAll();
     })();
   </script>
 </body>
