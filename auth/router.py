@@ -166,17 +166,17 @@ def render_access_denied_html(user_role: str, required_roles: tuple[str, ...]) -
   <link rel="stylesheet" href="/ai/hms_theme.css" />
 </head>
 <body class="bg-slate-50 text-slate-900 font-sans antialiased min-h-screen flex items-center justify-center p-4">
-  <div class="max-w-md w-full bg-white rounded-2xl border border-rose-200 p-6 shadow-xs space-y-4">
-    <div class="inline-flex px-2.5 py-1 rounded-full bg-rose-50 border border-rose-200 text-rose-800 text-xs font-mono font-semibold">
+  <div class="max-w-md w-full hms-card p-6 sm:p-8 space-y-4">
+    <div class="hms-badge hms-badge-rose font-mono">
       HTTP 403 • ACCESS DENIED
     </div>
     <h1 class="text-lg font-bold text-slate-900">Restricted Role Area</h1>
     <p class="text-xs text-slate-600 leading-relaxed">
-      You are currently signed in with role <strong class="font-mono">{user_role}</strong>, which does not have permission to view this page (requires: <strong class="font-mono">{req_label}</strong>).
+      You are currently signed in with role <strong class="font-mono text-slate-900">{user_role}</strong>, which does not have permission to view this page (requires: <strong class="font-mono text-slate-900">{req_label}</strong>).
     </p>
-    <div class="flex items-center gap-2 pt-2">
-      <a href="{target_home}" class="px-4 py-2 rounded-xl bg-tealmed-700 hover:bg-tealmed-800 text-white text-xs font-semibold">Go to My Workspace</a>
-      <a href="/auth/login" class="px-4 py-2 rounded-xl border border-slate-300 bg-white text-slate-700 text-xs font-semibold hover:bg-slate-50">Switch Account</a>
+    <div class="flex items-center gap-2.5 pt-2 flex-wrap">
+      <a href="{target_home}" class="hms-btn hms-btn-primary">Go to My Workspace</a>
+      <a href="/auth/login" class="hms-btn hms-btn-secondary">Switch Account</a>
     </div>
   </div>
 </body>

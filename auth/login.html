@@ -7,30 +7,35 @@
   <link rel="stylesheet" href="/ai/hms_theme.css" />
 </head>
 <body class="bg-slate-50 text-slate-900 font-sans antialiased min-h-screen flex flex-col">
-  <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
-    <div class="max-w-4xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
-      <div class="flex items-center gap-3">
-        <div class="w-9 h-9 rounded-xl bg-tealmed-700 text-white flex items-center justify-center font-bold text-sm">H</div>
-        <div>
-          <h1 class="text-base font-bold text-slate-900">Hospital Management System</h1>
-          <p class="text-xs text-slate-500">Role-Based Access Control • Patient / Doctor / Admin</p>
+  <header class="hms-header sticky top-0 z-30">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="hms-brand-mark">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M12 5v14M5 12h14" stroke-linecap="round"/>
+            <rect x="3" y="3" width="18" height="18" rx="4" stroke-opacity="0.4"/>
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-sm sm:text-base font-bold text-slate-900 truncate">Hospital Management System</h1>
+          <p class="text-xs text-slate-500 truncate">Role-Based Access Control • Admin / Doctor / Patient</p>
         </div>
       </div>
-      <div class="flex items-center gap-2">
-        <a href="/appointments/book" class="text-xs font-semibold text-cobalt-800 px-3 py-1.5 rounded-lg border border-cobalt-200 bg-cobalt-50 hover:bg-cobalt-100">Book Appointment</a>
-        <a href="/" class="text-xs font-semibold text-slate-600 hover:text-slate-900 px-3 py-1.5 rounded-lg border border-slate-200 bg-white">Portal Home</a>
-      </div>
+      <nav class="flex items-center gap-2 shrink-0">
+        <a href="/appointments/book" class="hms-btn hms-btn-primary">Book Appointment</a>
+        <a href="/" class="hms-btn hms-btn-secondary">Portal Home</a>
+      </nav>
     </div>
   </header>
 
   <main class="flex-1 max-w-md w-full mx-auto px-4 py-8 space-y-5">
-    <div class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+    <div class="hms-card overflow-hidden">
       <!-- Tabs -->
-      <div class="grid grid-cols-2 border-b border-slate-200 bg-slate-50">
-        <button id="tabLoginBtn" type="button" class="py-3 text-xs font-bold text-tealmed-800 bg-white border-b-2 border-tealmed-700">
+      <div class="grid grid-cols-2 border-b border-slate-200 bg-slate-50 p-1.5 gap-1.5">
+        <button id="tabLoginBtn" type="button" class="py-2.5 rounded-lg text-xs font-bold text-white bg-cobalt-700">
           Sign In
         </button>
-        <button id="tabRegisterBtn" type="button" class="py-3 text-xs font-semibold text-slate-600 hover:text-slate-900 border-b-2 border-transparent">
+        <button id="tabRegisterBtn" type="button" class="py-2.5 rounded-lg text-xs font-semibold text-slate-500 hover:text-slate-900">
           Patient Registration
         </button>
       </div>
@@ -120,13 +125,13 @@
         if (mode === 'login') {
           loginForm.classList.remove('hidden');
           registerForm.classList.add('hidden');
-          tabLoginBtn.className = 'py-3 text-xs font-bold text-tealmed-800 bg-white border-b-2 border-tealmed-700';
-          tabRegisterBtn.className = 'py-3 text-xs font-semibold text-slate-600 hover:text-slate-900 border-b-2 border-transparent';
+          tabLoginBtn.className = 'py-2.5 rounded-lg text-xs font-bold text-white bg-cobalt-700';
+          tabRegisterBtn.className = 'py-2.5 rounded-lg text-xs font-semibold text-slate-500 hover:text-slate-900';
         } else {
           loginForm.classList.add('hidden');
           registerForm.classList.remove('hidden');
-          tabRegisterBtn.className = 'py-3 text-xs font-bold text-cobalt-800 bg-white border-b-2 border-cobalt-700';
-          tabLoginBtn.className = 'py-3 text-xs font-semibold text-slate-600 hover:text-slate-900 border-b-2 border-transparent';
+          tabRegisterBtn.className = 'py-2.5 rounded-lg text-xs font-bold text-white bg-cobalt-700';
+          tabLoginBtn.className = 'py-2.5 rounded-lg text-xs font-semibold text-slate-500 hover:text-slate-900';
         }
       }
 

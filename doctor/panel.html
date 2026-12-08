@@ -1,4 +1,4 @@
-Z<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
@@ -7,85 +7,101 @@ Z<!DOCTYPE html>
   <link rel="stylesheet" href="/ai/hms_theme.css" />
 </head>
 <body class="bg-slate-50 text-slate-900 font-sans antialiased min-h-screen flex flex-col">
-  <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
-      <div class="flex items-center gap-3">
-        <div class="w-9 h-9 rounded-xl bg-tealmed-700 text-white flex items-center justify-center font-bold text-sm">D</div>
-        <div>
-          <h1 class="text-base font-bold text-slate-900">Doctor Clinical Workstation</h1>
-          <p class="text-xs text-slate-500">Signed in as <span class="font-semibold text-slate-800">__DOCTOR_NAME__</span> • __DOCTOR_SPECIALTY__</p>
+  <header class="hms-header sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="hms-brand-mark">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M22 12h-4l-3 9L9 3l-3 9H2" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2 flex-wrap">
+            <h1 class="text-sm sm:text-base font-bold text-slate-900 truncate">Doctor Clinical Workstation</h1>
+            <span class="hms-badge hms-badge-cobalt">PHYSICIAN</span>
+          </div>
+          <p class="text-xs text-slate-500 truncate">
+            Signed in as <span class="font-semibold text-slate-800">__DOCTOR_NAME__</span> &bull; __DOCTOR_SPECIALTY__
+          </p>
         </div>
       </div>
-      <div class="flex items-center gap-2">
-        <a href="/" class="text-xs font-semibold text-slate-600 hover:text-slate-900 px-3 py-1.5 rounded-lg border border-slate-200 bg-white">Portal Home</a>
-        <button id="logoutBtn" type="button" class="text-xs font-semibold text-rose-700 hover:bg-rose-50 px-3 py-1.5 rounded-lg border border-rose-200 bg-white">Sign Out</button>
+      <div class="flex items-center gap-2 shrink-0">
+        <a href="/" class="hms-btn hms-btn-secondary">Portal Home</a>
+        <button id="logoutBtn" type="button" class="hms-btn hms-btn-danger">Sign Out</button>
       </div>
     </div>
   </header>
 
   <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
     <!-- AI Workbench Launcher -->
-    <section class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-4">
-      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+    <section class="hms-card p-5 sm:p-6 space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-200 pb-3">
         <div>
-          <h2 class="text-sm font-bold text-slate-900">AI Diagnostic Workbenches (Doctor Access)</h2>
-          <p class="text-xs text-slate-500 mt-0.5">Open any AI workbench directly or embed it below to analyze a patient scan.</p>
+          <h2 class="text-sm sm:text-base font-bold text-slate-900">AI Diagnostic Workbenches (Doctor Access)</h2>
+          <p class="text-xs text-slate-500 mt-0.5">Open any imaging workbench directly or embed it inline to analyze an assigned patient scan.</p>
         </div>
-        <button id="closeEmbedBtn" type="button" class="hidden px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-300 text-slate-700 hover:bg-slate-50">
+        <button id="closeEmbedBtn" type="button" class="hidden hms-btn hms-btn-secondary">
           Close Embedded Workbench
         </button>
       </div>
 
       <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div class="p-4 rounded-xl border border-tealmed-200 bg-tealmed-50 space-y-2">
-          <div class="text-xs font-mono font-semibold text-tealmed-700">OVARIAN TUMOR</div>
-          <div class="text-sm font-bold text-slate-900">Ovarian Tumor Workbench</div>
-          <div class="text-xs text-slate-600">Ultrasound classification &amp; segmentation</div>
-          <div class="flex items-center gap-2 pt-1">
-            <a href="/ai/ovarian" class="px-2.5 py-1 rounded-lg bg-tealmed-700 text-white text-xs font-semibold">Open Full</a>
-            <button type="button" data-embed-url="/ai/ovarian" class="embed-wb-btn px-2.5 py-1 rounded-lg bg-white border border-tealmed-200 text-tealmed-800 text-xs font-semibold">Embed Here</button>
+        <div class="hms-role-card" style="--role-accent: #14B8A6;">
+          <div class="space-y-2">
+            <span class="hms-badge hms-badge-emerald">OVARIAN TUMOR</span>
+            <div class="text-sm font-bold text-slate-900">Ovarian Tumor Workbench</div>
+            <div class="text-xs text-slate-500">Pelvic ultrasound classification &amp; segmentation</div>
+          </div>
+          <div class="flex items-center gap-2 pt-4">
+            <a href="/ai/ovarian" class="hms-btn hms-btn-primary">Open Full</a>
+            <button type="button" data-embed-url="/ai/ovarian" class="embed-wb-btn hms-btn hms-btn-secondary">Embed Here</button>
           </div>
         </div>
-        <div class="p-4 rounded-xl border border-cobalt-200 bg-cobalt-50 space-y-2">
-          <div class="text-xs font-mono font-semibold text-cobalt-700">DIABETIC RETINOPATHY</div>
-          <div class="text-sm font-bold text-slate-900">Diabetic Retinopathy Workbench</div>
-          <div class="text-xs text-slate-600">ICDR grading &amp; 4-class lesion masks</div>
-          <div class="flex items-center gap-2 pt-1">
-            <a href="/ai/retina" class="px-2.5 py-1 rounded-lg bg-cobalt-700 text-white text-xs font-semibold">Open Full</a>
-            <button type="button" data-embed-url="/ai/retina" class="embed-wb-btn px-2.5 py-1 rounded-lg bg-white border border-cobalt-200 text-cobalt-800 text-xs font-semibold">Embed Here</button>
+        <div class="hms-role-card" style="--role-accent: #3A86FF;">
+          <div class="space-y-2">
+            <span class="hms-badge hms-badge-cobalt">DIABETIC RETINOPATHY</span>
+            <div class="text-sm font-bold text-slate-900">Diabetic Retinopathy Workbench</div>
+            <div class="text-xs text-slate-500">ICDR grading &amp; 4-class retinal lesion masks</div>
+          </div>
+          <div class="flex items-center gap-2 pt-4">
+            <a href="/ai/retina" class="hms-btn hms-btn-primary">Open Full</a>
+            <button type="button" data-embed-url="/ai/retina" class="embed-wb-btn hms-btn hms-btn-secondary">Embed Here</button>
           </div>
         </div>
-        <div class="p-4 rounded-xl border border-indigoMed-200 bg-indigoMed-50 space-y-2">
-          <div class="text-xs font-mono font-semibold text-indigoMed-700">CHEST X-RAY</div>
-          <div class="text-sm font-bold text-slate-900">Chest X-Ray Workbench</div>
-          <div class="text-xs text-slate-600">CLAHE + COVID-19 / Pneumothorax masks</div>
-          <div class="flex items-center gap-2 pt-1">
-            <a href="/ai/chest_xray" class="px-2.5 py-1 rounded-lg bg-indigoMed-700 text-white text-xs font-semibold">Open Full</a>
-            <button type="button" data-embed-url="/ai/chest_xray" class="embed-wb-btn px-2.5 py-1 rounded-lg bg-white border border-indigoMed-200 text-indigoMed-800 text-xs font-semibold">Embed Here</button>
+        <div class="hms-role-card" style="--role-accent: #6366F1;">
+          <div class="space-y-2">
+            <span class="hms-badge hms-badge-indigo">CHEST X-RAY</span>
+            <div class="text-sm font-bold text-slate-900">Chest X-Ray Workbench</div>
+            <div class="text-xs text-slate-500">CLAHE + COVID-19 / Pneumothorax masks</div>
+          </div>
+          <div class="flex items-center gap-2 pt-4">
+            <a href="/ai/chest_xray" class="hms-btn hms-btn-primary">Open Full</a>
+            <button type="button" data-embed-url="/ai/chest_xray" class="embed-wb-btn hms-btn hms-btn-secondary">Embed Here</button>
           </div>
         </div>
       </div>
 
-      <div id="embeddedWorkbenchWrap" class="hidden rounded-xl overflow-hidden border border-slate-300 bg-white">
+      <div id="embeddedWorkbenchWrap" class="hidden rounded-xl overflow-hidden border border-slate-300 bg-slate-950">
         <iframe id="embeddedWorkbenchFrame" src="about:blank" title="Embedded AI Workbench" style="width:100%;height:780px;border:0;"></iframe>
       </div>
     </section>
 
     <!-- Assigned Patient Cases & AI Sign-Off -->
-    <section class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-4">
-      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+    <section class="hms-card p-5 sm:p-6 space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-200 pb-3">
         <div>
-          <h2 class="text-sm font-bold text-slate-900">Assigned Appointments &amp; Clinical Sign-Off</h2>
-          <p class="text-xs text-slate-500 mt-0.5">Run the linked AI workbench, review saved findings, and confirm or amend before releasing to the patient report.</p>
+          <h2 class="text-sm sm:text-base font-bold text-slate-900">Assigned Appointments &amp; Clinical Sign-Off</h2>
+          <p class="text-xs text-slate-500 mt-0.5">Run the matching AI workbench, review saved clinician metrics, and publish the structured physician medical report.</p>
         </div>
-        <button id="refreshCasesBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200">
+        <button id="refreshCasesBtn" type="button" class="hms-btn hms-btn-secondary shrink-0">
           Refresh Cases
         </button>
       </div>
 
-      <div id="doctorFeedback" class="hidden p-3 rounded-xl text-xs font-medium border"></div>
+      <div id="doctorFeedback" class="hidden p-3.5 rounded-xl text-xs font-medium border"></div>
       <div id="assignedCasesList" class="space-y-4">
-        <p class="text-xs text-slate-500">Loading assigned cases...</p>
+        <div class="hms-skeleton"></div>
+        <div class="hms-skeleton"></div>
       </div>
     </section>
   </main>
@@ -105,9 +121,9 @@ Z<!DOCTYPE html>
       };
 
       const STATUS_STYLES = {
-        assigned: 'bg-cobalt-50 text-cobalt-800 border-cobalt-200',
-        analyzed: 'bg-indigoMed-50 text-indigoMed-800 border-indigoMed-200',
-        signed_off: 'bg-emerald-50 text-emerald-800 border-emerald-200'
+        assigned: 'hms-badge hms-badge-cobalt',
+        analyzed: 'hms-badge hms-badge-indigo',
+        signed_off: 'hms-badge hms-badge-emerald'
       };
 
       function escapeHtml(str) {
@@ -119,8 +135,8 @@ Z<!DOCTYPE html>
         const box = document.getElementById('doctorFeedback');
         box.textContent = msg;
         box.className = ok
-          ? 'p-3 rounded-xl text-xs font-medium border bg-emerald-50 text-emerald-900 border-emerald-200'
-          : 'p-3 rounded-xl text-xs font-medium border bg-rose-50 text-rose-800 border-rose-200';
+          ? 'p-3.5 rounded-xl text-xs font-medium border bg-emerald-50 text-emerald-900 border-emerald-200'
+          : 'p-3.5 rounded-xl text-xs font-medium border bg-rose-50 text-rose-800 border-rose-200';
       }
 
       function openEmbeddedWorkbench(url) {
@@ -147,12 +163,17 @@ Z<!DOCTYPE html>
         const res = await fetch('/api/appointments/?include_image=true');
         const container = document.getElementById('assignedCasesList');
         if (!res.ok) {
-          container.innerHTML = '<p class="text-xs text-rose-700">Unable to load assigned cases.</p>';
+          container.innerHTML = '<div class="hms-empty text-xs text-rose-700">Unable to load assigned cases.</div>';
           return;
         }
         const appts = (await res.json()).appointments || [];
         if (!appts.length) {
-          container.innerHTML = '<p class="text-xs text-slate-500 p-3 rounded-xl bg-slate-50 border border-slate-200">No appointments assigned to you yet.</p>';
+          container.innerHTML = `
+            <div class="hms-empty space-y-1.5">
+              <div class="text-sm font-bold text-slate-900">No assigned cases right now</div>
+              <p class="text-xs text-slate-500">Once Hospital Admin assigns patients to your department, their imaging cases will appear here.</p>
+            </div>
+          `;
           return;
         }
 
@@ -181,9 +202,9 @@ Z<!DOCTYPE html>
                 <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
                   <div class="flex items-center gap-2 flex-wrap">
                     <span class="text-xs font-bold text-slate-800">Saved AI Decision Support (Run #${latestRun.id}):</span>
-                    <span class="px-2 py-0.5 rounded-md bg-indigoMed-50 text-indigoMed-800 border border-indigoMed-200 text-xs font-semibold">${escapeHtml(latestRun.ai_diagnosis)}</span>
-                    <span class="font-mono text-xs text-slate-600">Confidence: ${confText}</span>
-                    <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold border ${latestRun.signoff_status === 'pending_review' ? 'bg-amber-50 text-amber-800 border-amber-200' : 'bg-emerald-50 text-emerald-800 border-emerald-200'}">${escapeHtml(latestRun.signoff_status.toUpperCase())}</span>
+                    <span class="hms-badge hms-badge-indigo">${escapeHtml(latestRun.ai_diagnosis)}</span>
+                    <span class="font-mono text-xs text-slate-500">Confidence: ${confText}</span>
+                    <span class="hms-badge ${latestRun.signoff_status === 'pending_review' ? 'hms-badge-amber' : 'hms-badge-emerald'}">${escapeHtml(latestRun.signoff_status.toUpperCase())}</span>
                   </div>
                   ${latestRun.overlay_b64 ? `<img src="${latestRun.overlay_b64}" alt="AI Segmentation Overlay (Clinician View)" class="w-12 h-12 rounded-lg object-contain bg-slate-950 border border-slate-200" />` : ''}
                 </div>
@@ -193,7 +214,7 @@ Z<!DOCTYPE html>
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label class="block text-[11px] font-bold text-slate-700 mb-1">Clinical Impression Category</label>
-                    <select data-signoff-cat="${latestRun.id}" class="w-full px-2.5 py-2 rounded-lg border border-slate-300 text-xs bg-white">
+                    <select data-signoff-cat="${latestRun.id}" class="w-full px-3 py-2 rounded-lg text-xs">
                       <option value="Normal" ${latestRun.diagnosis_category === 'Normal' ? 'selected' : ''}>Normal / No Acute Findings</option>
                       <option value="Abnormal — Specific Condition" ${(!latestRun.diagnosis_category || latestRun.diagnosis_category === 'Abnormal — Specific Condition') ? 'selected' : ''}>Abnormal — Specific Condition</option>
                       <option value="Further Investigation Required" ${latestRun.diagnosis_category === 'Further Investigation Required' ? 'selected' : ''}>Further Investigation Required</option>
@@ -202,62 +223,62 @@ Z<!DOCTYPE html>
                   <div>
                     <label class="block text-[11px] font-bold text-slate-700 mb-1">Final Clinical Diagnosis / Impression</label>
                     <input type="text" data-signoff-diag="${latestRun.id}" value="${escapeHtml(latestRun.final_diagnosis || latestRun.ai_diagnosis)}"
-                           placeholder="Final clinical diagnosis" class="w-full px-2.5 py-2 rounded-lg border border-slate-300 text-xs bg-white" />
+                           placeholder="Final clinical diagnosis" class="w-full px-3 py-2 rounded-lg text-xs" />
                   </div>
                 </div>
                 <div>
                   <label class="block text-[11px] font-bold text-slate-700 mb-1">Clinical Findings &amp; Observations</label>
                   <textarea rows="3" data-signoff-findings="${latestRun.id}" placeholder="Detailed medical interpretation of scan/image..."
-                            class="w-full px-2.5 py-2 rounded-lg border border-slate-300 text-xs bg-white leading-relaxed">${escapeHtml(latestRun.clinical_findings || '')}</textarea>
+                            class="w-full px-3 py-2 rounded-lg text-xs leading-relaxed">${escapeHtml(latestRun.clinical_findings || '')}</textarea>
                 </div>
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label class="block text-[11px] font-bold text-slate-700 mb-1">Doctor's Remarks &amp; Clinical Advice</label>
                     <textarea rows="3" data-signoff-notes="${latestRun.id}" placeholder="Treatment advice, precautions, or instructions..."
-                              class="w-full px-2.5 py-2 rounded-lg border border-slate-300 text-xs bg-white leading-relaxed">${escapeHtml(latestRun.doctor_notes || '')}</textarea>
+                              class="w-full px-3 py-2 rounded-lg text-xs leading-relaxed">${escapeHtml(latestRun.doctor_notes || '')}</textarea>
                   </div>
                   <div>
                     <label class="block text-[11px] font-bold text-slate-700 mb-1">Recommended Follow-Up / Next Steps</label>
                     <textarea rows="3" data-signoff-followup="${latestRun.id}" placeholder="Follow-up date, referral, or additional tests..."
-                              class="w-full px-2.5 py-2 rounded-lg border border-slate-300 text-xs bg-white leading-relaxed">${escapeHtml(latestRun.recommended_followup || '')}</textarea>
+                              class="w-full px-3 py-2 rounded-lg text-xs leading-relaxed">${escapeHtml(latestRun.recommended_followup || '')}</textarea>
                   </div>
                 </div>
-                <div class="flex flex-wrap items-center gap-2 pt-1">
+                <div class="flex flex-wrap items-center gap-2.5 pt-1">
                   <button type="button" data-signoff-btn="${latestRun.id}" data-action="confirm"
-                          class="px-3.5 py-2 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold">Confirm &amp; Publish Medical Report</button>
+                          class="hms-btn bg-emerald-700 hover:bg-emerald-800 text-white">Confirm &amp; Publish Medical Report</button>
                   <button type="button" data-signoff-btn="${latestRun.id}" data-action="amend"
-                          class="px-3.5 py-2 rounded-lg bg-cobalt-700 hover:bg-cobalt-800 text-white text-xs font-semibold">Amend &amp; Publish Medical Report</button>
+                          class="hms-btn hms-btn-primary">Amend &amp; Publish Medical Report</button>
                 </div>
               </div>
             `;
           }
 
           return `
-            <div class="p-4 rounded-xl border border-slate-200 bg-slate-50/70 space-y-2">
+            <div class="hms-subcard p-4 sm:p-5 space-y-3">
               <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
                 <div class="flex items-start gap-3 min-w-0">
                   ${a.image_data_b64
                     ? `<img src="${a.image_data_b64}" alt="Patient Scan" class="w-16 h-16 rounded-lg object-contain bg-slate-950 border border-slate-200 shrink-0" />`
-                    : `<div class="w-16 h-16 rounded-lg bg-slate-200 flex items-center justify-center text-[10px] font-mono text-slate-500 shrink-0">NO IMG</div>`}
+                    : `<div class="w-16 h-16 rounded-lg bg-slate-950 border border-slate-200 flex items-center justify-center text-[10px] font-mono text-slate-500 shrink-0">NO IMG</div>`}
                   <div class="min-w-0">
                     <div class="flex items-center gap-2 flex-wrap">
-                      <span class="text-sm font-bold text-slate-900">Case #${a.id} — ${escapeHtml(a.patient_name)}</span>
-                      <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold border ${STATUS_STYLES[a.status] || ''}">${escapeHtml(a.status.toUpperCase())}</span>
-                      <span class="px-2 py-0.5 rounded-md text-[11px] font-mono bg-white border border-slate-200 text-slate-700">${escapeHtml(MODULE_LABELS[a.module_type] || a.module_type)}</span>
+                      <span class="text-sm font-bold text-slate-900">Case #${a.id} &mdash; ${escapeHtml(a.patient_name)}</span>
+                      <span class="${STATUS_STYLES[a.status] || 'hms-badge hms-badge-slate'}">${escapeHtml(a.status.toUpperCase())}</span>
+                      <span class="hms-badge hms-badge-slate font-mono">${escapeHtml(MODULE_LABELS[a.module_type] || a.module_type)}</span>
                     </div>
-                    <p class="text-xs text-slate-600 mt-1">
-                      Preferred Date: <span class="font-mono font-semibold">${escapeHtml(a.preferred_date)}</span>
-                      ${a.patient_age ? `• Age/Gender: ${escapeHtml(a.patient_age)}/${escapeHtml(a.patient_gender || '—')}` : ''}
-                      • File: ${escapeHtml(a.image_filename || 'None uploaded')}
+                    <p class="text-xs text-slate-500 mt-1">
+                      Preferred Date: <span class="font-mono font-semibold text-slate-800">${escapeHtml(a.preferred_date)}</span>
+                      ${a.patient_age ? ` &bull; Age/Gender: ${escapeHtml(a.patient_age)}/${escapeHtml(a.patient_gender || '—')}` : ''}
+                      &bull; File: ${escapeHtml(a.image_filename || 'None uploaded')}
                     </p>
-                    <p class="text-xs text-slate-500 mt-0.5">${escapeHtml(a.chief_complaint || a.symptoms_notes || 'No symptom notes.')}</p>
+                    <p class="text-xs text-slate-400 mt-0.5">${escapeHtml(a.chief_complaint || a.symptoms_notes || 'No symptom notes.')}</p>
                   </div>
                 </div>
 
                 <div class="flex items-center gap-2 shrink-0 flex-wrap">
-                  <a href="${wbUrl}" class="px-3 py-2 rounded-lg bg-tealmed-700 hover:bg-tealmed-800 text-white text-xs font-semibold">Run Matching AI Model</a>
-                  <button type="button" data-case-embed="${wbUrl}" class="case-embed-btn px-3 py-2 rounded-lg border border-tealmed-200 bg-white text-tealmed-800 text-xs font-semibold">Embed</button>
-                  ${a.status === 'signed_off' ? `<a href="/reports/appointment/${a.id}" target="_blank" class="px-3 py-2 rounded-lg border border-cobalt-200 bg-cobalt-50 text-cobalt-800 text-xs font-semibold">View Report</a><a href="/reports/appointment/${a.id}/download" class="px-3 py-2 rounded-lg border border-emerald-200 bg-emerald-50 text-emerald-800 text-xs font-semibold">Download PDF</a>` : ''}
+                  <a href="${wbUrl}" class="hms-btn hms-btn-primary">Run Matching AI Model</a>
+                  <button type="button" data-case-embed="${wbUrl}" class="case-embed-btn hms-btn hms-btn-secondary">Embed</button>
+                  ${a.status === 'signed_off' ? `<a href="/reports/appointment/${a.id}" target="_blank" class="hms-btn hms-btn-secondary">View Report</a><a href="/reports/appointment/${a.id}/download" class="hms-btn bg-emerald-700 hover:bg-emerald-800 text-white">Download PDF</a>` : ''}
                 </div>
               </div>
               ${runBlock}

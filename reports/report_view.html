@@ -8,7 +8,7 @@
   <style>
     :root { color-scheme: light; }
     body.report-body {
-      background: #e7edf2;
+      background: #0B132B;
       color: #1c2833;
       font-family: "Palatino Linotype", Palatino, "Times New Roman", Times, serif;
     }
@@ -164,14 +164,14 @@
 <body class="report-body min-h-screen">
   <main class="px-4 py-6">
     <div class="toolbar no-print">
-      <a href="/" class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50">
+      <a href="/" class="hms-btn hms-btn-secondary">
         &larr; Portal Home
       </a>
       <div class="flex items-center gap-2">
-        <a id="downloadReportBtn" href="#" class="hidden px-4 py-2 rounded-xl text-xs font-semibold border border-tealmed-200 bg-tealmed-50 text-tealmed-800 hover:bg-tealmed-100">
+        <a id="downloadReportBtn" href="#" class="hidden hms-btn hms-btn-secondary">
           Download PDF
         </a>
-        <button type="button" onclick="window.print()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-cobalt-700 hover:bg-cobalt-800 text-white shadow-xs">
+        <button type="button" onclick="window.print()" class="hms-btn hms-btn-primary">
           Print Report
         </button>
       </div>

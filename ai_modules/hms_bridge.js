@@ -45,24 +45,24 @@
     wrapper.innerHTML = `
       <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2.5 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div class="flex items-center gap-2 flex-wrap">
-          <a id="hmsBackBtn" href="/doctor/" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-white">
+          <a id="hmsBackBtn" href="/doctor/" class="hms-btn hms-btn-secondary">
             &larr; Doctor Panel
           </a>
           <span class="text-xs text-slate-400">|</span>
-          <a href="/ai/ovarian${activeAppointmentId ? '?appointment_id=' + activeAppointmentId : ''}" class="px-2.5 py-1 rounded-lg text-xs font-semibold ${moduleName === 'ovarian' ? 'bg-tealmed-700 text-white' : 'bg-slate-800 text-slate-300 hover:bg-slate-700'}">Ovarian Tumor</a>
-          <a href="/ai/retina${activeAppointmentId ? '?appointment_id=' + activeAppointmentId : ''}" class="px-2.5 py-1 rounded-lg text-xs font-semibold ${moduleName === 'retina' ? 'bg-cobalt-700 text-white' : 'bg-slate-800 text-slate-300 hover:bg-slate-700'}">Diabetic Retinopathy</a>
-          <a href="/ai/chest_xray${activeAppointmentId ? '?appointment_id=' + activeAppointmentId : ''}" class="px-2.5 py-1 rounded-lg text-xs font-semibold ${moduleName === 'chest_xray' ? 'bg-indigoMed-700 text-white' : 'bg-slate-800 text-slate-300 hover:bg-slate-700'}">Chest X-Ray</a>
+          <a href="/ai/ovarian${activeAppointmentId ? '?appointment_id=' + activeAppointmentId : ''}" class="hms-btn ${moduleName === 'ovarian' ? 'hms-btn-primary' : 'hms-btn-secondary'}">Ovarian Tumor</a>
+          <a href="/ai/retina${activeAppointmentId ? '?appointment_id=' + activeAppointmentId : ''}" class="hms-btn ${moduleName === 'retina' ? 'hms-btn-primary' : 'hms-btn-secondary'}">Diabetic Retinopathy</a>
+          <a href="/ai/chest_xray${activeAppointmentId ? '?appointment_id=' + activeAppointmentId : ''}" class="hms-btn ${moduleName === 'chest_xray' ? 'hms-btn-primary' : 'hms-btn-secondary'}">Chest X-Ray</a>
         </div>
 
         <div class="flex items-center gap-2 flex-wrap">
           <label for="hmsApptSelect" class="text-xs font-semibold text-slate-300">Assigned Case:</label>
-          <select id="hmsApptSelect" class="px-2.5 py-1 rounded-lg bg-slate-800 border border-slate-700 text-xs text-white">
+          <select id="hmsApptSelect" class="px-2.5 py-1.5 rounded-lg text-xs">
             <option value="">-- Ad-hoc Testing (Not Linked) --</option>
           </select>
-          <span id="hmsSaveBadge" class="px-2.5 py-1 rounded-lg bg-slate-800 border border-slate-700 text-[11px] font-mono text-slate-300">
+          <span id="hmsSaveBadge" class="hms-badge hms-badge-slate font-mono">
             Select case to auto-save runs
           </span>
-          <a id="hmsJumpSignoffBtn" href="#hmsSignoffCard" class="hidden px-2.5 py-1 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold">
+          <a id="hmsJumpSignoffBtn" href="#hmsSignoffCard" class="hidden hms-btn bg-emerald-700 hover:bg-emerald-800 text-white">
             Clinical Sign-Off &darr;
           </a>
         </div>

@@ -7,49 +7,60 @@
   <link rel="stylesheet" href="/ai/hms_theme.css" />
 </head>
 <body class="bg-slate-50 text-slate-900 font-sans antialiased min-h-screen flex flex-col">
-  <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
-      <div class="flex items-center gap-3">
-        <div class="w-9 h-9 rounded-xl bg-cobalt-700 text-white flex items-center justify-center font-bold text-sm">P</div>
-        <div>
-          <h1 class="text-base font-bold text-slate-900">Patient Health &amp; Reports Portal</h1>
-          <p class="text-xs text-slate-500">Signed in as <span class="font-semibold text-slate-800">__PATIENT_NAME__</span> (__PATIENT_EMAIL__)</p>
+  <header class="hms-header sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="hms-brand-mark">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z" stroke-linejoin="round"/>
+            <path d="M14 2v6h6M9 15h6M12 12v6" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2 flex-wrap">
+            <h1 class="text-sm sm:text-base font-bold text-slate-900 truncate">Patient Health &amp; Reports Portal</h1>
+            <span class="hms-badge hms-badge-emerald">PATIENT</span>
+          </div>
+          <p class="text-xs text-slate-500 truncate">
+            Signed in as <span class="font-semibold text-slate-800">__PATIENT_NAME__</span> (__PATIENT_EMAIL__)
+          </p>
         </div>
       </div>
-      <div class="flex items-center gap-2">
-        <a href="/appointments/book" class="text-xs font-semibold text-white bg-cobalt-700 hover:bg-cobalt-800 px-3 py-1.5 rounded-lg">Book Appointment</a>
-        <a href="/" class="text-xs font-semibold text-slate-600 hover:text-slate-900 px-3 py-1.5 rounded-lg border border-slate-200 bg-white">Portal Home</a>
-        <button id="logoutBtn" type="button" class="text-xs font-semibold text-rose-700 hover:bg-rose-50 px-3 py-1.5 rounded-lg border border-rose-200 bg-white">Sign Out</button>
-      </div>
+      <nav class="flex items-center gap-2 shrink-0 flex-wrap">
+        <a href="/appointments/book" class="hms-btn hms-btn-primary">Book Appointment</a>
+        <a href="/" class="hms-btn hms-btn-secondary">Portal Home</a>
+        <button id="logoutBtn" type="button" class="hms-btn hms-btn-danger">Sign Out</button>
+      </nav>
     </div>
   </header>
 
   <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
     <!-- Finalized Diagnostic Reports -->
-    <section class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-4">
-      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3">
+    <section class="hms-card p-5 sm:p-6 space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200 pb-3">
         <div>
-          <h2 class="text-sm font-bold text-slate-900">My Official Medical Reports</h2>
-          <p class="text-xs text-slate-500 mt-0.5">Reports published and signed off by your attending physician.</p>
+          <h2 class="text-sm sm:text-base font-bold text-slate-900">My Official Medical Reports</h2>
+          <p class="text-xs text-slate-500 mt-0.5">Verified clinical diagnostic reports signed and published by your attending physician.</p>
         </div>
-        <button id="refreshBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200">
+        <button id="refreshBtn" type="button" class="hms-btn hms-btn-secondary shrink-0">
           Refresh
         </button>
       </div>
 
       <div id="reportsList" class="space-y-4">
-        <p class="text-xs text-slate-500">Loading your finalized reports...</p>
+        <div class="hms-skeleton"></div>
+        <div class="hms-skeleton"></div>
       </div>
     </section>
 
     <!-- My Appointments & Status -->
-    <section class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-4">
-      <div class="border-b border-slate-100 pb-3">
-        <h2 class="text-sm font-bold text-slate-900">My Appointments &amp; Status</h2>
-        <p class="text-xs text-slate-500 mt-0.5">Track your appointment assignment and report publication status.</p>
+    <section class="hms-card p-5 sm:p-6 space-y-4">
+      <div class="border-b border-slate-200 pb-3">
+        <h2 class="text-sm sm:text-base font-bold text-slate-900">My Appointments &amp; Status</h2>
+        <p class="text-xs text-slate-500 mt-0.5">Track specialist assignment and official report publication status.</p>
       </div>
       <div id="myAppointmentsList" class="space-y-3">
-        <p class="text-xs text-slate-500">Loading your appointments...</p>
+        <div class="hms-skeleton"></div>
       </div>
     </section>
   </main>
@@ -60,6 +71,16 @@
         diabetic_retinopathy: 'Diabetic Retinopathy',
         ovarian_tumor: 'Ovarian Tumor',
         chest_xray: 'Chest X-Ray'
+      };
+
+      const STATUS_BADGE = {
+        pending_assignment: 'hms-badge hms-badge-amber',
+        pending: 'hms-badge hms-badge-amber',
+        assigned: 'hms-badge hms-badge-cobalt',
+        analyzed: 'hms-badge hms-badge-indigo',
+        signed_off: 'hms-badge hms-badge-emerald',
+        completed: 'hms-badge hms-badge-emerald',
+        cancelled: 'hms-badge hms-badge-rose'
       };
 
       function esc(str) {
@@ -77,37 +98,45 @@
         if (repRes.ok) {
           const reports = (await repRes.json()).reports || [];
           if (!reports.length) {
-            repContainer.innerHTML = '<p class="text-xs text-slate-500 p-4 rounded-xl bg-slate-50 border border-slate-200">No finalized doctor-signed reports yet. Once your assigned physician completes clinical review and sign-off, your official report will appear here.</p>';
+            repContainer.innerHTML = `
+              <div class="hms-empty space-y-2">
+                <div class="text-sm font-bold text-slate-900">No finalized physician reports yet</div>
+                <p class="text-xs text-slate-500 max-w-md mx-auto">
+                  Once your assigned specialist completes clinical evaluation and digital sign-off, your official medical report PDF will appear here.
+                </p>
+                <div class="pt-1">
+                  <a href="/appointments/book" class="hms-btn hms-btn-primary">Book a Diagnostic Appointment</a>
+                </div>
+              </div>
+            `;
           } else {
             repContainer.innerHTML = reports.map((r) => {
               const cr = r.clinical_report || {};
               const deptName = r.appointment.department_label || DEPT_LABELS[r.appointment.department] || r.appointment.department;
               return `
-                <div class="p-4 rounded-xl border border-emerald-200 bg-emerald-50/40 space-y-2.5">
-                  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                    <div class="space-y-1">
+                <div class="hms-subcard p-4 sm:p-5 space-y-3" style="border-left: 3px solid #10B981;">
+                  <div class="flex flex-col md:flex-row md:items-start justify-between gap-4">
+                    <div class="space-y-1.5 min-w-0">
                       <div class="flex items-center gap-2 flex-wrap">
-                        <span class="text-xs font-mono font-bold text-tealmed-800">${esc(r.report_id)}</span>
-                        <span class="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-white border border-slate-200 text-slate-700">${esc(deptName)}</span>
-                        ${cr.diagnosis_category ? `<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-white border border-slate-300 text-slate-700">${esc(cr.diagnosis_category)}</span>` : ''}
-                        <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-800 border border-emerald-200">Physician Verified</span>
+                        <span class="text-xs font-mono font-bold text-cobalt-700">${esc(r.report_id)}</span>
+                        <span class="hms-badge hms-badge-cobalt">${esc(deptName)}</span>
+                        ${cr.diagnosis_category ? `<span class="hms-badge hms-badge-slate">${esc(cr.diagnosis_category)}</span>` : ''}
+                        <span class="hms-badge hms-badge-emerald">Physician Verified</span>
                       </div>
-                      <h3 class="text-sm font-bold text-slate-900">Clinical Impression: ${esc(cr.final_diagnosis)}</h3>
-                      <p class="text-xs text-slate-600">
-                        Signing Physician: <strong>${esc(cr.signed_by_name || r.doctor.full_name)}</strong> (${esc(deptName)})
-                        ${cr.signed_off_at ? ` • Signed: <span class="font-mono">${esc(cr.signed_off_at)}</span>` : ''}
+                      <h3 class="text-sm sm:text-base font-bold text-slate-900">Clinical Impression: ${esc(cr.final_diagnosis)}</h3>
+                      <p class="text-xs text-slate-500">
+                        Signing Physician: <strong class="text-slate-800">${esc(cr.signed_by_name || r.doctor.full_name)}</strong> (${esc(deptName)})
+                        ${cr.signed_at_display || cr.signed_off_at ? ` &bull; Signed: <span class="font-mono text-slate-700">${esc(cr.signed_at_display || cr.signed_off_at)}</span>` : ''}
                       </p>
-                      ${cr.clinical_findings ? `<p class="text-xs text-slate-700"><strong>Findings:</strong> ${esc(cr.clinical_findings)}</p>` : ''}
-                      ${cr.doctor_remarks ? `<p class="text-xs text-slate-700"><strong>Advice:</strong> ${esc(cr.doctor_remarks)}</p>` : ''}
-                      ${cr.recommended_followup ? `<p class="text-xs text-slate-700"><strong>Follow-Up:</strong> ${esc(cr.recommended_followup)}</p>` : ''}
+                      ${cr.clinical_findings ? `<p class="text-xs text-slate-600"><strong class="text-slate-800">Findings:</strong> ${esc(cr.clinical_findings)}</p>` : ''}
+                      ${cr.doctor_remarks ? `<p class="text-xs text-slate-600"><strong class="text-slate-800">Advice:</strong> ${esc(cr.doctor_remarks)}</p>` : ''}
+                      ${cr.recommended_followup ? `<p class="text-xs text-slate-600"><strong class="text-slate-800">Follow-Up:</strong> ${esc(cr.recommended_followup)}</p>` : ''}
                     </div>
-                    <div class="flex items-center gap-2 shrink-0">
-                      <a href="/reports/appointment/${r.appointment.id}" target="_blank"
-                         class="px-3 py-2 rounded-lg bg-cobalt-700 hover:bg-cobalt-800 text-white text-xs font-semibold">
+                    <div class="flex items-center gap-2 shrink-0 flex-wrap">
+                      <a href="/reports/appointment/${r.appointment.id}" target="_blank" class="hms-btn hms-btn-secondary">
                         View Report
                       </a>
-                      <a href="/reports/appointment/${r.appointment.id}/download"
-                         class="px-3 py-2 rounded-lg border border-tealmed-200 bg-white hover:bg-tealmed-50 text-tealmed-800 text-xs font-semibold">
+                      <a href="/reports/appointment/${r.appointment.id}/download" class="hms-btn hms-btn-primary">
                         Download PDF
                       </a>
                     </div>
@@ -117,30 +146,37 @@
             }).join('');
           }
         } else {
-          repContainer.innerHTML = '<p class="text-xs text-rose-700">Failed to load reports.</p>';
+          repContainer.innerHTML = '<div class="hms-empty text-xs text-rose-700">Failed to load reports.</div>';
         }
 
         const apptContainer = document.getElementById('myAppointmentsList');
         if (apptRes.ok) {
           const appts = (await apptRes.json()).appointments || [];
           if (!appts.length) {
-            apptContainer.innerHTML = '<p class="text-xs text-slate-500 p-3 rounded-xl bg-slate-50 border border-slate-200">You have no appointments yet. Click "Book Appointment" above to schedule one.</p>';
+            apptContainer.innerHTML = `
+              <div class="hms-empty text-xs text-slate-500">
+                You have no appointments yet. Use "Book Appointment" above to schedule a screening.
+              </div>
+            `;
           } else {
             apptContainer.innerHTML = appts.map((a) => `
-              <div class="p-3.5 rounded-xl border border-slate-200 bg-slate-50 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div class="hms-subcard p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
                   <div class="flex items-center gap-2 flex-wrap">
                     <span class="text-xs font-bold text-slate-900">Appointment #${a.id}</span>
-                    <span class="px-2 py-0.5 rounded-md text-[11px] font-mono bg-white border border-slate-200">${esc(DEPT_LABELS[a.department] || a.department)}</span>
-                    <span class="px-2 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-white border border-slate-300">${esc(a.status.toUpperCase())}</span>
+                    <span class="hms-badge hms-badge-cobalt">${esc(DEPT_LABELS[a.department] || a.department)}</span>
+                    <span class="${STATUS_BADGE[a.status] || 'hms-badge hms-badge-slate'}">${esc(a.status.toUpperCase())}</span>
                   </div>
-                  <p class="text-xs text-slate-600 mt-1">
-                    Date: <span class="font-mono">${esc(a.preferred_date)}</span> •
-                    Doctor: ${esc(a.doctor_name || 'Awaiting Admin Assignment')}
+                  <p class="text-xs text-slate-500 mt-1">
+                    Date: <span class="font-mono text-slate-800">${esc(a.preferred_date)}</span> &bull;
+                    Doctor: <span class="text-slate-800">${esc(a.doctor_name || 'Awaiting Admin Assignment')}</span>
                   </p>
                 </div>
                 ${a.status === 'signed_off'
-                  ? `<a href="/reports/appointment/${a.id}" target="_blank" class="text-xs font-semibold text-cobalt-700 hover:underline">View Official Report &rarr;</a>`
+                  ? `<div class="flex items-center gap-2 shrink-0">
+                       <a href="/reports/appointment/${a.id}" target="_blank" class="hms-btn hms-btn-secondary">View Official Report</a>
+                       <a href="/reports/appointment/${a.id}/download" class="hms-btn hms-btn-primary">Download PDF</a>
+                     </div>`
                   : `<span class="text-[11px] text-slate-500">Report pending physician sign-off</span>`}
               </div>
             `).join('');

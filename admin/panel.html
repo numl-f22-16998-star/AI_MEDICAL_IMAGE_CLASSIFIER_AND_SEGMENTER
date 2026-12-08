@@ -7,49 +7,96 @@
   <link rel="stylesheet" href="/ai/hms_theme.css" />
 </head>
 <body class="bg-slate-50 text-slate-900 font-sans antialiased min-h-screen flex flex-col">
-  <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
-      <div class="flex items-center gap-3">
-        <div class="w-9 h-9 rounded-xl bg-indigoMed-800 text-white flex items-center justify-center font-bold text-sm">A</div>
-        <div>
-          <h1 class="text-base font-bold text-slate-900">Hospital Admin Operations Console</h1>
-          <p class="text-xs text-slate-500">Signed in as <span class="font-semibold text-slate-800">__ADMIN_NAME__</span> (Administrator — Users, Triage &amp; Settings)</p>
+  <header class="hms-header sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="hms-brand-mark">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M12 2l7 4v6c0 5-3.5 9.5-7 10-3.5-.5-7-5-7-10V6l7-4z" stroke-linejoin="round"/>
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2 flex-wrap">
+            <h1 class="text-sm sm:text-base font-bold text-slate-900 truncate">Hospital Admin Operations Console</h1>
+            <span class="hms-badge hms-badge-indigo">ADMIN</span>
+          </div>
+          <p class="text-xs text-slate-500 truncate">
+            Signed in as <span class="font-semibold text-slate-800">__ADMIN_NAME__</span> (Users, Triage &amp; System Settings)
+          </p>
         </div>
       </div>
-      <div class="flex items-center gap-2">
-        <a href="/" class="text-xs font-semibold text-slate-600 hover:text-slate-900 px-3 py-1.5 rounded-lg border border-slate-200 bg-white">Portal Home</a>
-        <button id="logoutBtn" type="button" class="text-xs font-semibold text-rose-700 hover:bg-rose-50 px-3 py-1.5 rounded-lg border border-rose-200 bg-white">Sign Out</button>
+      <div class="flex items-center gap-2 shrink-0">
+        <a href="/" class="hms-btn hms-btn-secondary">Portal Home</a>
+        <button id="logoutBtn" type="button" class="hms-btn hms-btn-danger">Sign Out</button>
       </div>
     </div>
   </header>
 
   <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
-    <!-- Admin Section Tabs -->
-    <div class="flex flex-wrap gap-2 border-b border-slate-200 pb-3">
-      <button type="button" data-admin-tab="appointments" class="admin-tab px-4 py-2 rounded-xl text-xs font-bold bg-indigoMed-700 text-white">Appointments &amp; Triage</button>
-      <button type="button" data-admin-tab="doctors" class="admin-tab px-4 py-2 rounded-xl text-xs font-semibold bg-white border border-slate-200 text-slate-700">Doctors Management</button>
-      <button type="button" data-admin-tab="patients" class="admin-tab px-4 py-2 rounded-xl text-xs font-semibold bg-white border border-slate-200 text-slate-700">Patients Management</button>
-      <button type="button" data-admin-tab="settings" class="admin-tab px-4 py-2 rounded-xl text-xs font-semibold bg-white border border-slate-200 text-slate-700">System Settings</button>
+    <!-- Compact KPI Summary Bar -->
+    <section aria-label="Operations Metrics" class="hms-kpi-grid">
+      <div class="hms-kpi-card">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Pending Triage</span>
+          <span class="hms-badge hms-badge-amber">Queue</span>
+        </div>
+        <div id="kpiPendingTriage" class="text-2xl font-bold text-slate-900 font-mono">—</div>
+        <p class="text-[11px] text-slate-500">Awaiting doctor assignment</p>
+      </div>
+      <div class="hms-kpi-card">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Assigned Cases</span>
+          <span class="hms-badge hms-badge-cobalt">In Care</span>
+        </div>
+        <div id="kpiAssignedCases" class="text-2xl font-bold text-slate-900 font-mono">—</div>
+        <p class="text-[11px] text-slate-500">Assigned, analyzed &amp; completed</p>
+      </div>
+      <div class="hms-kpi-card">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Active Doctors</span>
+          <span class="hms-badge hms-badge-emerald">Roster</span>
+        </div>
+        <div id="kpiActiveDoctors" class="text-2xl font-bold text-slate-900 font-mono">—</div>
+        <p class="text-[11px] text-slate-500">Across 3 diagnostic departments</p>
+      </div>
+      <div class="hms-kpi-card">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Registered Patients</span>
+          <span class="hms-badge hms-badge-slate">Directory</span>
+        </div>
+        <div id="kpiRegisteredPatients" class="text-2xl font-bold text-slate-900 font-mono">—</div>
+        <p class="text-[11px] text-slate-500">Portal &amp; intake records</p>
+      </div>
+    </section>
+
+    <!-- Admin Section Segmented Tabs -->
+    <div class="hms-tabs" role="tablist">
+      <button type="button" data-admin-tab="appointments" class="admin-tab hms-tab is-active">Appointments &amp; Triage</button>
+      <button type="button" data-admin-tab="doctors" class="admin-tab hms-tab">Doctors Management</button>
+      <button type="button" data-admin-tab="patients" class="admin-tab hms-tab">Patients Management</button>
+      <button type="button" data-admin-tab="settings" class="admin-tab hms-tab">System Settings</button>
     </div>
 
-    <div id="adminFeedback" class="hidden p-3 rounded-xl text-xs font-medium border"></div>
+    <div id="adminFeedback" class="hidden p-3.5 rounded-xl text-xs font-medium border"></div>
 
     <!-- TAB 1: Appointment Triage & Doctor Assignment -->
     <section id="panel-appointments" class="admin-panel space-y-5">
-      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-4">
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3">
+      <div class="hms-card p-5 sm:p-6 space-y-4">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b border-slate-200 pb-4">
           <div>
-            <h2 class="text-sm font-bold text-slate-900">Appointment Queue &amp; Doctor Assignment</h2>
-            <p class="text-xs text-slate-500 mt-0.5">Assign or reassign cases to active department specialists. Clinical scans and AI reports remain restricted to assigned doctors and patients.</p>
+            <h2 class="text-sm sm:text-base font-bold text-slate-900">Appointment Queue &amp; Doctor Assignment</h2>
+            <p class="text-xs text-slate-500 mt-0.5">
+              Assign or reassign incoming patients to department specialists. Clinical scans and AI reports remain strictly isolated to assigned doctors and patients.
+            </p>
           </div>
           <div class="flex flex-wrap items-center gap-2">
-            <select id="filterDept" class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs text-slate-800">
+            <select id="filterDept" class="px-3 py-1.5 rounded-lg text-xs">
               <option value="">All Departments</option>
               <option value="diabetic_retinopathy">Diabetic Retinopathy</option>
               <option value="ovarian_tumor">Ovarian Tumor</option>
               <option value="chest_xray">Chest X-Ray</option>
             </select>
-            <select id="filterStatus" class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs text-slate-800">
+            <select id="filterStatus" class="px-3 py-1.5 rounded-lg text-xs">
               <option value="">All Statuses</option>
               <option value="pending_assignment">pending_assignment</option>
               <option value="pending">pending</option>
@@ -59,72 +106,92 @@
               <option value="completed">completed</option>
               <option value="cancelled">cancelled</option>
             </select>
-            <button id="refreshAllBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200">
+            <button id="refreshAllBtn" type="button" class="hms-btn hms-btn-secondary">
               Refresh Queue
             </button>
           </div>
         </div>
+
         <div id="appointmentsTable" class="space-y-3">
-          <p class="text-xs text-slate-500">Loading appointments...</p>
+          <div class="hms-skeleton"></div>
+          <div class="hms-skeleton"></div>
+          <div class="hms-skeleton"></div>
         </div>
       </div>
     </section>
 
     <!-- TAB 2: Doctors Management -->
     <section id="panel-doctors" class="admin-panel hidden space-y-5">
-      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-4">
-        <h2 class="text-sm font-bold text-slate-900">Add New Doctor</h2>
+      <div class="hms-card p-5 sm:p-6 space-y-4">
+        <div class="border-b border-slate-200 pb-3">
+          <h2 class="text-sm sm:text-base font-bold text-slate-900">Add New Doctor</h2>
+          <p class="text-xs text-slate-500 mt-0.5">Provision a clinician account assigned to one of the 3 diagnostic departments.</p>
+        </div>
         <form id="createDoctorForm" class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <input id="docName" type="text" required placeholder="Full Name (e.g. Dr. Nadia)" class="px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white" />
-          <input id="docEmail" type="email" required placeholder="Email (doctor@hms.local)" class="px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white" />
-          <input id="docPassword" type="password" required minlength="6" placeholder="Initial Password (min 6 chars)" class="px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white" />
-          <select id="docDepartment" class="px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white">
+          <input id="docName" type="text" required placeholder="Full Name (e.g. Dr. Nadia)" class="px-3 py-2 rounded-xl text-xs" />
+          <input id="docEmail" type="email" required placeholder="Email (doctor@hms.local)" class="px-3 py-2 rounded-xl text-xs" />
+          <input id="docPassword" type="password" required minlength="6" placeholder="Initial Password (min 6 chars)" class="px-3 py-2 rounded-xl text-xs" />
+          <select id="docDepartment" class="px-3 py-2 rounded-xl text-xs">
             <option value="diabetic_retinopathy">Retina / Diabetic Retinopathy</option>
             <option value="ovarian_tumor">Ovarian Tumor</option>
             <option value="chest_xray">Chest X-Ray</option>
           </select>
-          <input id="docSpecialty" type="text" placeholder="Specialty label (optional)" class="px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white" />
-          <input id="docPhone" type="text" placeholder="Phone (optional)" class="px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white" />
-          <div class="sm:col-span-3">
-            <button type="submit" class="px-4 py-2 rounded-xl bg-tealmed-700 hover:bg-tealmed-800 text-white text-xs font-semibold">Create Doctor Account</button>
+          <input id="docSpecialty" type="text" placeholder="Specialty label (optional)" class="px-3 py-2 rounded-xl text-xs" />
+          <input id="docPhone" type="text" placeholder="Phone (optional)" class="px-3 py-2 rounded-xl text-xs" />
+          <div class="sm:col-span-3 pt-1">
+            <button type="submit" class="hms-btn hms-btn-primary">Create Doctor Account</button>
           </div>
         </form>
       </div>
 
-      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-3">
-        <h2 class="text-sm font-bold text-slate-900">Registered Doctors</h2>
-        <div id="doctorsList" class="space-y-3"></div>
+      <div class="hms-card p-5 sm:p-6 space-y-4">
+        <div class="border-b border-slate-200 pb-3">
+          <h2 class="text-sm sm:text-base font-bold text-slate-900">Registered Doctors</h2>
+        </div>
+        <div id="doctorsList" class="space-y-3">
+          <div class="hms-skeleton"></div>
+        </div>
       </div>
     </section>
 
     <!-- TAB 3: Patients Management -->
     <section id="panel-patients" class="admin-panel hidden space-y-5">
-      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-4">
-        <h2 class="text-sm font-bold text-slate-900">Register New Patient</h2>
+      <div class="hms-card p-5 sm:p-6 space-y-4">
+        <div class="border-b border-slate-200 pb-3">
+          <h2 class="text-sm sm:text-base font-bold text-slate-900">Register New Patient</h2>
+          <p class="text-xs text-slate-500 mt-0.5">Create a patient account directly from administration.</p>
+        </div>
         <form id="createPatientForm" class="grid grid-cols-1 sm:grid-cols-4 gap-3">
-          <input id="patName" type="text" required placeholder="Patient Full Name" class="px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white" />
-          <input id="patEmail" type="email" required placeholder="Email Address" class="px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white" />
-          <input id="patPhone" type="text" placeholder="Phone (optional)" class="px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white" />
-          <input id="patPassword" type="password" required minlength="6" placeholder="Password (min 6 chars)" class="px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white" />
-          <div class="sm:col-span-4">
-            <button type="submit" class="px-4 py-2 rounded-xl bg-cobalt-700 hover:bg-cobalt-800 text-white text-xs font-semibold">Create Patient Account</button>
+          <input id="patName" type="text" required placeholder="Patient Full Name" class="px-3 py-2 rounded-xl text-xs" />
+          <input id="patEmail" type="email" required placeholder="Email Address" class="px-3 py-2 rounded-xl text-xs" />
+          <input id="patPhone" type="text" placeholder="Phone (optional)" class="px-3 py-2 rounded-xl text-xs" />
+          <input id="patPassword" type="password" required minlength="6" placeholder="Password (min 6 chars)" class="px-3 py-2 rounded-xl text-xs" />
+          <div class="sm:col-span-4 pt-1">
+            <button type="submit" class="hms-btn hms-btn-primary">Create Patient Account</button>
           </div>
         </form>
       </div>
 
-      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-3">
-        <h2 class="text-sm font-bold text-slate-900">Registered Patients</h2>
-        <div id="patientsList" class="space-y-3"></div>
+      <div class="hms-card p-5 sm:p-6 space-y-4">
+        <div class="border-b border-slate-200 pb-3">
+          <h2 class="text-sm sm:text-base font-bold text-slate-900">Registered Patients</h2>
+        </div>
+        <div id="patientsList" class="space-y-3">
+          <div class="hms-skeleton"></div>
+        </div>
       </div>
     </section>
 
     <!-- TAB 4: System Settings -->
     <section id="panel-settings" class="admin-panel hidden">
-      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-4">
-        <h2 class="text-sm font-bold text-slate-900">Hospital Application Settings</h2>
-        <form id="settingsForm" class="space-y-3">
+      <div class="hms-card p-5 sm:p-6 space-y-4">
+        <div class="border-b border-slate-200 pb-3">
+          <h2 class="text-sm sm:text-base font-bold text-slate-900">Hospital Application Settings</h2>
+          <p class="text-xs text-slate-500 mt-0.5">Configure hospital header metadata and operational defaults.</p>
+        </div>
+        <form id="settingsForm" class="space-y-4">
           <div id="settingsFields" class="space-y-3"></div>
-          <button type="submit" class="px-4 py-2 rounded-xl bg-indigoMed-700 hover:bg-indigoMed-800 text-white text-xs font-semibold">Save Settings</button>
+          <button type="submit" class="hms-btn hms-btn-primary">Save Settings</button>
         </form>
       </div>
     </section>
@@ -135,12 +202,23 @@
       let doctors = [];
       let patients = [];
       let appointments = [];
+      let allAppointmentsCache = null;
       let settings = [];
 
       const DEPT_LABELS = {
-        diabetic_retinopathy: 'Retina / Diabetic Retinopathy',
+        diabetic_retinopathy: 'Diabetic Retinopathy',
         ovarian_tumor: 'Ovarian Tumor',
         chest_xray: 'Chest X-Ray'
+      };
+
+      const STATUS_BADGE = {
+        pending_assignment: 'hms-badge hms-badge-amber',
+        pending: 'hms-badge hms-badge-amber',
+        assigned: 'hms-badge hms-badge-cobalt',
+        analyzed: 'hms-badge hms-badge-indigo',
+        signed_off: 'hms-badge hms-badge-emerald',
+        completed: 'hms-badge hms-badge-emerald',
+        cancelled: 'hms-badge hms-badge-rose'
       };
 
       function esc(str) {
@@ -152,17 +230,29 @@
         const box = document.getElementById('adminFeedback');
         box.textContent = msg;
         box.className = ok
-          ? 'p-3 rounded-xl text-xs font-medium border bg-emerald-50 text-emerald-900 border-emerald-200'
-          : 'p-3 rounded-xl text-xs font-medium border bg-rose-50 text-rose-800 border-rose-200';
+          ? 'p-3.5 rounded-xl text-xs font-medium border bg-emerald-50 text-emerald-900 border-emerald-200'
+          : 'p-3.5 rounded-xl text-xs font-medium border bg-rose-50 text-rose-800 border-rose-200';
+      }
+
+      function updateKpis() {
+        const sourceAppts = allAppointmentsCache !== null ? allAppointmentsCache : appointments;
+        const pendingCount = sourceAppts.filter((a) => a.status === 'pending_assignment' || a.status === 'pending').length;
+        const assignedCount = sourceAppts.filter((a) => ['assigned', 'analyzed', 'signed_off', 'completed'].includes(a.status)).length;
+        const activeDocsCount = doctors.filter((d) => d.is_active).length;
+
+        document.getElementById('kpiPendingTriage').textContent = String(pendingCount);
+        document.getElementById('kpiAssignedCases').textContent = String(assignedCount);
+        document.getElementById('kpiActiveDoctors').textContent = `${activeDocsCount} / ${doctors.length}`;
+        document.getElementById('kpiRegisteredPatients').textContent = String(patients.length);
       }
 
       document.querySelectorAll('.admin-tab').forEach((btn) => {
         btn.addEventListener('click', () => {
           const tab = btn.dataset.adminTab;
           document.querySelectorAll('.admin-tab').forEach((b) => {
-            b.className = 'admin-tab px-4 py-2 rounded-xl text-xs font-semibold bg-white border border-slate-200 text-slate-700';
+            b.className = 'admin-tab hms-tab';
           });
-          btn.className = 'admin-tab px-4 py-2 rounded-xl text-xs font-bold bg-indigoMed-700 text-white';
+          btn.className = 'admin-tab hms-tab is-active';
           document.querySelectorAll('.admin-panel').forEach((p) => p.classList.add('hidden'));
           document.getElementById(`panel-${tab}`).classList.remove('hidden');
         });
@@ -184,8 +274,14 @@
         ]);
         if (dRes.ok) doctors = (await dRes.json()).doctors || [];
         if (pRes.ok) patients = (await pRes.json()).patients || [];
-        if (aRes.ok) appointments = (await aRes.json()).appointments || [];
+        if (aRes.ok) {
+          appointments = (await aRes.json()).appointments || [];
+          if (!deptFilter && !statusFilter) {
+            allAppointmentsCache = appointments;
+          }
+        }
         if (sRes.ok) settings = (await sRes.json()).settings || [];
+        updateKpis();
         renderAppointments();
         renderDoctors();
         renderPatients();
@@ -196,41 +292,88 @@
         const activeDocs = doctors.filter((d) => d.is_active);
         const el = document.getElementById('appointmentsTable');
         if (!appointments.length) {
-          el.innerHTML = '<p class="text-xs text-slate-500">No appointments yet.</p>';
+          const hasFilters = Boolean(document.getElementById('filterDept').value || document.getElementById('filterStatus').value);
+          el.innerHTML = `
+            <div class="hms-empty space-y-2.5">
+              <div class="text-sm font-bold text-slate-900">
+                ${hasFilters ? 'No appointments match these filters' : 'No appointments in queue yet'}
+              </div>
+              <p class="text-xs text-slate-500 max-w-md mx-auto">
+                ${hasFilters
+                  ? 'Clear the active department or status filter to inspect the full clinical queue.'
+                  : 'New patient bookings submitted via the Appointment Intake form will appear here for triage and specialist assignment.'}
+              </p>
+              <div class="pt-1 flex items-center justify-center gap-2">
+                ${hasFilters
+                  ? '<button id="resetFiltersBtn" type="button" class="hms-btn hms-btn-primary">Reset Filters</button>'
+                  : '<a href="/appointments/book" class="hms-btn hms-btn-primary">Open Booking Intake</a>'}
+              </div>
+            </div>
+          `;
+          const resetBtn = document.getElementById('resetFiltersBtn');
+          if (resetBtn) {
+            resetBtn.addEventListener('click', () => {
+              document.getElementById('filterDept').value = '';
+              document.getElementById('filterStatus').value = '';
+              loadAll();
+            });
+          }
           return;
         }
-        el.innerHTML = appointments.map((a) => {
+
+        const rowsHtml = appointments.map((a) => {
           const matchingDoc = activeDocs.find((d) => d.department === a.department);
           const preselectId = a.assigned_doctor_id || a.preferred_doctor_id || (matchingDoc ? matchingDoc.id : '');
           const options = activeDocs.map((d) =>
             `<option value="${d.id}" ${d.id === preselectId ? 'selected' : ''}>${esc(d.full_name)} (${esc(DEPT_LABELS[d.department] || d.department || 'General')})</option>`
           ).join('');
+          const statusClass = STATUS_BADGE[a.status] || 'hms-badge hms-badge-slate';
           return `
-            <div class="p-4 rounded-xl border border-slate-200 bg-slate-50/70 flex flex-col md:flex-row md:items-center justify-between gap-4">
-              <div class="min-w-0">
-                <div class="flex items-center gap-2 flex-wrap">
-                  <span class="text-sm font-bold text-slate-900">#${a.id} • ${esc(a.patient_name)}</span>
-                  <span class="px-2 py-0.5 rounded-full text-[11px] font-mono font-semibold border border-slate-300 bg-white">${esc(a.status.toUpperCase())}</span>
-                  <span class="px-2 py-0.5 rounded-md text-[11px] font-mono bg-indigoMed-50 text-indigoMed-800 border border-indigoMed-200">${esc(DEPT_LABELS[a.department] || a.department)}</span>
+            <tr>
+              <td>
+                <div class="font-bold text-slate-900">#${a.id} &bull; ${esc(a.patient_name)}</div>
+                <div class="text-[11px] text-slate-500 mt-0.5">
+                  ${a.patient_age ? `Age ${esc(a.patient_age)}${a.patient_gender ? ` / ${esc(a.patient_gender)}` : ''} &bull; ` : ''}
+                  ${esc(a.patient_contact || a.patient_email || 'No contact')}
                 </div>
-                <p class="text-xs text-slate-600 mt-1">
-                  Date: <span class="font-mono">${esc(a.preferred_date)}</span> •
-                  ${a.patient_age ? `Age/Gender: ${esc(a.patient_age)}/${esc(a.patient_gender || '—')} • ` : ''}
-                  Contact: ${esc(a.patient_contact || a.patient_email || '—')} •
-                  ${a.preferred_doctor_name ? `Preferred: ${esc(a.preferred_doctor_name)} • ` : ''}
-                  Assigned: <strong>${esc(a.doctor_name || 'Unassigned')}</strong> •
-                  Scan: ${a.has_image ? 'Yes' : 'No'}
-                </p>
-                <p class="text-xs text-slate-500 mt-0.5">${esc(a.chief_complaint || 'No chief complaint provided.')}</p>
-              </div>
-              <div class="flex items-center gap-2 flex-wrap shrink-0">
-                <select data-assign-doc="${a.id}" class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs">${options}</select>
-                <button type="button" data-assign-btn="${a.id}" class="px-3 py-1.5 rounded-lg bg-indigoMed-700 hover:bg-indigoMed-800 text-white text-xs font-semibold">${a.assigned_doctor_id ? 'Reassign' : 'Assign'}</button>
-                <button type="button" data-cancel-appt="${a.id}" class="px-2.5 py-1.5 rounded-lg border border-rose-200 bg-white text-rose-700 text-xs font-semibold">Cancel</button>
-              </div>
-            </div>
+                <div class="text-[11px] text-slate-400 mt-0.5">${esc(a.chief_complaint || 'No chief complaint provided.')}</div>
+              </td>
+              <td>
+                <span class="hms-badge hms-badge-cobalt">${esc(DEPT_LABELS[a.department] || a.department)}</span>
+                <div class="text-[11px] text-slate-500 mt-1 font-mono">${esc(a.preferred_date)} &bull; Scan: ${a.has_image ? 'Attached' : 'None'}</div>
+              </td>
+              <td>
+                <span class="${statusClass}">${esc(a.status.toUpperCase())}</span>
+                <div class="text-[11px] text-slate-500 mt-1">
+                  ${a.doctor_name ? `Dr: <span class="text-slate-800 font-semibold">${esc(a.doctor_name)}</span>` : 'Unassigned'}
+                </div>
+              </td>
+              <td>
+                <div class="flex items-center gap-2 flex-wrap">
+                  <select data-assign-doc="${a.id}" class="px-2.5 py-1.5 rounded-lg text-xs">${options}</select>
+                  <button type="button" data-assign-btn="${a.id}" class="hms-btn hms-btn-primary">${a.assigned_doctor_id ? 'Reassign' : 'Assign'}</button>
+                  <button type="button" data-cancel-appt="${a.id}" class="hms-btn hms-btn-danger">Cancel</button>
+                </div>
+              </td>
+            </tr>
           `;
         }).join('');
+
+        el.innerHTML = `
+          <div class="hms-table-wrap">
+            <table class="hms-table">
+              <thead>
+                <tr>
+                  <th>Patient &amp; Chief Complaint</th>
+                  <th>Department &amp; Schedule</th>
+                  <th>Status &amp; Doctor</th>
+                  <th>Triage Action</th>
+                </tr>
+              </thead>
+              <tbody>${rowsHtml}</tbody>
+            </table>
+          </div>
+        `;
 
         document.querySelectorAll('[data-assign-btn]').forEach((btn) => {
           btn.addEventListener('click', async () => {
@@ -266,26 +409,49 @@
 
       function renderDoctors() {
         const el = document.getElementById('doctorsList');
-        el.innerHTML = doctors.map((d) => `
-          <div class="p-3.5 rounded-xl border border-slate-200 bg-slate-50 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div class="grid grid-cols-1 sm:grid-cols-4 gap-2 flex-1">
-              <input type="text" data-doc-name="${d.id}" value="${esc(d.full_name)}" placeholder="Full name" class="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs bg-white" />
-              <input type="email" data-doc-email="${d.id}" value="${esc(d.email)}" placeholder="Email" class="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs bg-white" />
-              <select data-doc-dept="${d.id}" class="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs bg-white">
-                <option value="diabetic_retinopathy" ${d.department === 'diabetic_retinopathy' ? 'selected' : ''}>Diabetic Retinopathy</option>
-                <option value="ovarian_tumor" ${d.department === 'ovarian_tumor' ? 'selected' : ''}>Ovarian Tumor</option>
-                <option value="chest_xray" ${d.department === 'chest_xray' ? 'selected' : ''}>Chest X-Ray</option>
-              </select>
-              <input type="text" data-doc-phone="${d.id}" value="${esc(d.phone || '')}" placeholder="Phone" class="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs bg-white" />
-            </div>
-            <div class="flex items-center gap-2 shrink-0">
-              <span class="text-[11px] font-mono px-2 py-0.5 rounded-full border ${d.is_active ? 'bg-emerald-50 text-emerald-800 border-emerald-200' : 'bg-slate-200 text-slate-600 border-slate-300'}">${d.is_active ? 'ACTIVE' : 'INACTIVE'}</span>
-              <button type="button" data-save-doc="${d.id}" class="px-2.5 py-1.5 rounded-lg bg-tealmed-700 text-white text-xs font-semibold">Save</button>
-              <button type="button" data-toggle-doc="${d.id}" data-active="${d.is_active}" class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-semibold">${d.is_active ? 'Deactivate' : 'Activate'}</button>
-              <button type="button" data-del-doc="${d.id}" class="px-2.5 py-1.5 rounded-lg border border-rose-200 bg-white text-rose-700 text-xs font-semibold">Delete</button>
-            </div>
+        if (!doctors.length) {
+          el.innerHTML = '<div class="hms-empty text-xs text-slate-500">No doctors registered yet. Use the form above to add a specialist.</div>';
+          return;
+        }
+        el.innerHTML = `
+          <div class="hms-table-wrap">
+            <table class="hms-table">
+              <thead>
+                <tr>
+                  <th>Full Name</th>
+                  <th>Email</th>
+                  <th>Department</th>
+                  <th>Phone</th>
+                  <th>Status &amp; Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${doctors.map((d) => `
+                  <tr>
+                    <td><input type="text" data-doc-name="${d.id}" value="${esc(d.full_name)}" placeholder="Full name" class="w-full px-2.5 py-1.5 rounded-lg text-xs" /></td>
+                    <td><input type="email" data-doc-email="${d.id}" value="${esc(d.email)}" placeholder="Email" class="w-full px-2.5 py-1.5 rounded-lg text-xs" /></td>
+                    <td>
+                      <select data-doc-dept="${d.id}" class="w-full px-2.5 py-1.5 rounded-lg text-xs">
+                        <option value="diabetic_retinopathy" ${d.department === 'diabetic_retinopathy' ? 'selected' : ''}>Diabetic Retinopathy</option>
+                        <option value="ovarian_tumor" ${d.department === 'ovarian_tumor' ? 'selected' : ''}>Ovarian Tumor</option>
+                        <option value="chest_xray" ${d.department === 'chest_xray' ? 'selected' : ''}>Chest X-Ray</option>
+                      </select>
+                    </td>
+                    <td><input type="text" data-doc-phone="${d.id}" value="${esc(d.phone || '')}" placeholder="Phone" class="w-full px-2.5 py-1.5 rounded-lg text-xs" /></td>
+                    <td>
+                      <div class="flex items-center gap-2 flex-wrap">
+                        <span class="${d.is_active ? 'hms-badge hms-badge-emerald' : 'hms-badge hms-badge-slate'}">${d.is_active ? 'ACTIVE' : 'INACTIVE'}</span>
+                        <button type="button" data-save-doc="${d.id}" class="hms-btn hms-btn-primary">Save</button>
+                        <button type="button" data-toggle-doc="${d.id}" data-active="${d.is_active}" class="hms-btn hms-btn-secondary">${d.is_active ? 'Deactivate' : 'Activate'}</button>
+                        <button type="button" data-del-doc="${d.id}" class="hms-btn hms-btn-danger">Delete</button>
+                      </div>
+                    </td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
           </div>
-        `).join('');
+        `;
 
         document.querySelectorAll('[data-save-doc]').forEach((btn) => {
           btn.addEventListener('click', async () => {
@@ -337,21 +503,41 @@
 
       function renderPatients() {
         const el = document.getElementById('patientsList');
-        el.innerHTML = patients.map((p) => `
-          <div class="p-3.5 rounded-xl border border-slate-200 bg-slate-50 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 flex-1">
-              <input type="text" data-pat-name="${p.id}" value="${esc(p.full_name)}" class="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs bg-white" />
-              <input type="email" data-pat-email="${p.id}" value="${esc(p.email)}" class="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs bg-white" />
-              <input type="text" data-pat-phone="${p.id}" value="${esc(p.phone || '')}" placeholder="Phone" class="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs bg-white" />
-            </div>
-            <div class="flex items-center gap-2 shrink-0">
-              <span class="text-[11px] font-mono px-2 py-0.5 rounded-full border ${p.is_active ? 'bg-emerald-50 text-emerald-800 border-emerald-200' : 'bg-slate-200 text-slate-600 border-slate-300'}">${p.is_active ? 'ACTIVE' : 'INACTIVE'}</span>
-              <button type="button" data-save-pat="${p.id}" class="px-2.5 py-1.5 rounded-lg bg-cobalt-700 text-white text-xs font-semibold">Save</button>
-              <button type="button" data-toggle-pat="${p.id}" data-active="${p.is_active}" class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-semibold">${p.is_active ? 'Deactivate' : 'Activate'}</button>
-              <button type="button" data-del-pat="${p.id}" class="px-2.5 py-1.5 rounded-lg border border-rose-200 bg-white text-rose-700 text-xs font-semibold">Delete</button>
-            </div>
+        if (!patients.length) {
+          el.innerHTML = '<div class="hms-empty text-xs text-slate-500">No patients registered yet. Register a patient above or submit an appointment intake.</div>';
+          return;
+        }
+        el.innerHTML = `
+          <div class="hms-table-wrap">
+            <table class="hms-table">
+              <thead>
+                <tr>
+                  <th>Full Name</th>
+                  <th>Email</th>
+                  <th>Phone</th>
+                  <th>Status &amp; Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${patients.map((p) => `
+                  <tr>
+                    <td><input type="text" data-pat-name="${p.id}" value="${esc(p.full_name)}" class="w-full px-2.5 py-1.5 rounded-lg text-xs" /></td>
+                    <td><input type="email" data-pat-email="${p.id}" value="${esc(p.email)}" class="w-full px-2.5 py-1.5 rounded-lg text-xs" /></td>
+                    <td><input type="text" data-pat-phone="${p.id}" value="${esc(p.phone || '')}" placeholder="Phone" class="w-full px-2.5 py-1.5 rounded-lg text-xs" /></td>
+                    <td>
+                      <div class="flex items-center gap-2 flex-wrap">
+                        <span class="${p.is_active ? 'hms-badge hms-badge-emerald' : 'hms-badge hms-badge-slate'}">${p.is_active ? 'ACTIVE' : 'INACTIVE'}</span>
+                        <button type="button" data-save-pat="${p.id}" class="hms-btn hms-btn-primary">Save</button>
+                        <button type="button" data-toggle-pat="${p.id}" data-active="${p.is_active}" class="hms-btn hms-btn-secondary">${p.is_active ? 'Deactivate' : 'Activate'}</button>
+                        <button type="button" data-del-pat="${p.id}" class="hms-btn hms-btn-danger">Delete</button>
+                      </div>
+                    </td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
           </div>
-        `).join('');
+        `;
 
         document.querySelectorAll('[data-toggle-pat]').forEach((btn) => {
           btn.addEventListener('click', async () => {
@@ -403,10 +589,10 @@
       function renderSettings() {
         const el = document.getElementById('settingsFields');
         el.innerHTML = settings.map((s) => `
-          <div class="p-3 rounded-xl border border-slate-200 bg-slate-50 space-y-1">
-            <label class="block text-xs font-mono font-bold text-slate-800">${esc(s.key)}</label>
+          <div class="hms-subcard p-4 space-y-1.5">
+            <label class="block text-xs font-mono font-bold text-slate-900">${esc(s.key)}</label>
             <p class="text-[11px] text-slate-500">${esc(s.description || '')}</p>
-            <input type="text" data-setting-key="${esc(s.key)}" value="${esc(s.value)}" class="w-full px-3 py-1.5 rounded-lg border border-slate-300 text-xs bg-white" />
+            <input type="text" data-setting-key="${esc(s.key)}" value="${esc(s.value)}" class="w-full px-3 py-2 rounded-lg text-xs" />
           </div>
         `).join('');
       }
