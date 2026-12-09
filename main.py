@@ -100,8 +100,11 @@ app.include_router(ai_modules_router)
 @app.get("/", response_class=HTMLResponse)
 def portal_home():
     """Public MEDICARE landing page; protected workspaces remain on their existing routes."""
-    landing = (Path(__file__).parent / "medaxis-landing" / "medaxis-landing" / "index.html").read_text(encoding="utf-8")
-    landing = landing.replace('href="styles.css"', 'href="/ai/assets/medaxis-landing.css"')
+    landing_dir = Path(__file__).parent / "medaxis-landing" / "medaxis-landing"
+    landing = (landing_dir / "index.html").read_text(encoding="utf-8")
+    landing_css = (landing_dir / "styles.css").read_text(encoding="utf-8")
+    # Keep the page self-contained so deployments cannot miss its stylesheet route.
+    landing = landing.replace('<link rel="stylesheet" href="styles.css">', f"<style>{landing_css}</style>")
     landing = landing.replace('src="assets/', 'src="/ai/assets/')
     landing = landing.replace('href="#contact">Request a visit', 'href="/appointments/book">Request a visit')
     landing = landing.replace('href="#contact">Request an appointment', 'href="/appointments/book">Request an appointment')
