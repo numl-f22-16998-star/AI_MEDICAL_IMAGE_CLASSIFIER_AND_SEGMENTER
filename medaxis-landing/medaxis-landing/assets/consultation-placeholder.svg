@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" height="600" viewBox="0 0 680 600" role="img" aria-labelledby="title desc">
+<title id="title">A calm consultation</title><desc id="desc">Placeholder editorial illustration of a clinician and patient talking across a small desk.</desc>
+<defs><linearGradient id="bg" x2="0" y2="1"><stop stop-color="#e2eae1"/><stop offset="1" stop-color="#ccdcd0"/></linearGradient><pattern id="grain" width="8" height="8" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r=".6" fill="#6b8375" opacity=".13"/></pattern></defs>
+<path fill="url(#bg)" d="M0 0h680v600H0z"/><path fill="url(#grain)" d="M0 0h680v600H0z"/>
+<rect x="47" y="43" width="586" height="454" rx="185" fill="#edf1e8"/>
+<rect x="398" y="67" width="172" height="228" rx="86" fill="#d4e3d7"/><path d="M484 68v227M399 182h170" stroke="#f7f8f3" stroke-width="7"/><path d="M425 225l100-132M461 274l106-134" stroke="#eff5ed" stroke-width="14" opacity=".8"/>
+<rect x="80" y="91" width="110" height="100" rx="7" fill="#f9f6ed" stroke="#b9c8bb" stroke-width="3"/><path d="M105 160c27-8 11-49 47-47-10 24-8 45-47 47Zm27 12c4-25 20-34 37-32-1 17-18 28-37 32Z" fill="#799b86"/><path d="M121 175l30-54" stroke="#4d7664" stroke-width="2"/>
+<path d="M0 473h680v127H0z" fill="#d4d1bf"/><path d="M0 474h680" stroke="#b8c5b7" stroke-width="3"/>
+<!-- Plant -->
+<path d="M599 452c-4-43-6-92-4-146M598 397l-37-41m36 24 31-55" stroke="#4c7965" stroke-width="4" fill="none" stroke-linecap="round"/><path d="M591 350c-40-6-44-31-33-54 29 3 36 28 33 54Zm8 16c-5-41 15-63 42-65 2 33-12 54-42 65Zm-1-39c-24-19-23-47-5-64 19 21 22 42 5 64Zm-4 87c-37-1-51-20-52-43 28-2 48 17 52 43Z" fill="#7c9d86"/><path d="M576 439h47l-7 49h-33z" fill="#b98d6d"/><rect x="572" y="433" width="55" height="10" rx="3" fill="#a9795e"/>
+<!-- chairs -->
+<rect x="72" y="301" width="128" height="168" rx="37" fill="#739385"/><path d="M88 467l-10 76m106-76 9 76" stroke="#547368" stroke-width="8" stroke-linecap="round"/><rect x="443" y="308" width="113" height="164" rx="33" fill="#bda98d"/><path d="M459 469l-8 72m89-72 10 72" stroke="#7e7b6e" stroke-width="8" stroke-linecap="round"/>
+<!-- clinician -->
+<path d="M114 397c-2-63 6-117 45-144l51 2c29 14 51 42 53 93l-15 89H112Z" fill="#faf8ef" stroke="#c2c9bd" stroke-width="2"/>
+<path d="M151 257l28 24 24-27 14 82-58 2Z" fill="#7eac9b"/><path d="M152 256l-14 41 23 9-10 22 27 36m25-109 17 40-17 12 11 23-28 34" fill="none" stroke="#c0c7bd" stroke-width="3" stroke-linejoin="round"/>
+<path d="M161 218v36c7 15 35 18 46-1l-4-37" fill="#bc886b"/>
+<path d="M141 185c0-33 18-53 47-52 34 0 44 24 42 51l-7 29c-6 27-26 41-45 34-23-8-37-34-37-62Z" fill="#d8a082"/>
+<path d="M141 194c-14-10-20-33-11-53 10-26 42-38 70-28 28 9 43 35 31 62-12-7-21-21-24-35-19 20-38 25-62 28l-4 26Z" fill="#334a40"/><path d="M137 184c-13-10-20 7-10 17l14 5" fill="#d8a082"/><path d="M195 182h3m22 0h2" stroke="#39453b" stroke-width="4" stroke-linecap="round"/><path d="M211 187l4 13-7 1m-14 12c7 5 14 4 19-1" fill="none" stroke="#94654d" stroke-width="2" stroke-linecap="round"/>
+<path d="M156 272c-15 29-9 65 19 64 28 0 32-44 17-64m-17 64v27c0 12 18 13 18 0" stroke="#527769" stroke-width="3" fill="none" stroke-linecap="round"/><circle cx="193" cy="362" r="6" fill="#527769"/>
+<path d="M127 316c-8 28-9 66 10 82 21 18 63 4 112-18l-8-19-73 12 4-44" fill="#faf8ef" stroke="#c2c9bd" stroke-width="2" stroke-linejoin="round"/><path d="M240 361l23-9c14-5 29 5 21 11l-25 4-14 13Z" fill="#d8a082"/><path d="M241 343l41 35-11 14-44-24" fill="#faf8ef" stroke="#c2c9bd" stroke-width="2"/>
+<!-- patient -->
+<path d="M450 254c-28 10-49 34-55 76l-3 94 151 1-9-105c-5-33-26-56-50-66Z" fill="#b98469"/><path d="M451 218v36c6 17 29 18 41-1l-5-39" fill="#ae7859"/>
+<path d="M435 172c0-30 17-49 44-48 34 0 45 22 42 54-3 31-16 63-44 64-22 0-41-30-42-70Z" fill="#bf8c6b"/><path d="M436 185c-17-10-22-33-10-56 11-22 44-33 73-17 22 13 34 34 24 67-7 28-17 46-34 57 13-24 15-48 11-74-29 5-48-6-57-20-6 13-8 26-7 43Z" fill="#48483c"/><path d="M440 185c-12-9-19 5-8 14l10 3" fill="#bf8c6b"/><path d="M447 179h3m22 0h3" stroke="#403d33" stroke-width="4" stroke-linecap="round"/><path d="M456 184l-5 12 7 1m1 13c7 4 13 3 17-1" fill="none" stroke="#855b47" stroke-width="2" stroke-linecap="round"/>
+<path d="M525 322c8 36 5 61-15 76-24 18-71 1-107-11l6-20 76 9-2-47" fill="#b98469" stroke="#a77560" stroke-width="2"/><path d="M411 368l-19-12c-9-5-26 0-22 7l19 9 13 15Z" fill="#bf8c6b"/>
+<!-- table and notebook -->
+<path d="M195 408h306l31 21H167Z" fill="#f1e4ce"/><rect x="167" y="429" width="365" height="13" rx="5" fill="#b9a78d"/><path d="M190 442l-15 103m330-103 14 103" stroke="#9e927e" stroke-width="10" stroke-linecap="round"/><path d="M290 393l68-4 27 25-79 3Z" fill="#f7f8f1" stroke="#a8b6a8" stroke-width="2"/><path d="M317 401l35-2m-30 8 34-2" stroke="#9daea1" stroke-width="2" stroke-linecap="round"/><path d="M285 397l38-15" stroke="#4b7967" stroke-width="4" stroke-linecap="round"/>
+<!-- small speech cue -->
+<rect x="275" y="98" width="90" height="53" rx="19" fill="#f9faf4" stroke="#c5d5c7" stroke-width="2"/><path d="M294 148l-5 15 19-13" fill="#f9faf4" stroke="#c5d5c7" stroke-width="2" stroke-linejoin="round"/><path d="M305 122h30m-30 10h20" stroke="#789b86" stroke-width="3" stroke-linecap="round"/>
+</svg>

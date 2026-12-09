@@ -46,6 +46,8 @@ WORKBENCH_ASSETS = {
     "chest_xray_module.js": MODULES_DIR / "chest_xray_module.js",
     "hms_bridge.js": MODULES_DIR / "hms_bridge.js",
     "medaxis-logo.png": MODULES_DIR / "medaxis-logo.png",
+    "medaxis-landing.css": MODULES_DIR / "medaxis-landing.css",
+    "consultation-placeholder.svg": MODULES_DIR / "consultation-placeholder.svg",
 }
 
 UPSTREAM_ENDPOINTS = {
@@ -145,7 +147,11 @@ def get_module_js(filename: str):
     path = WORKBENCH_ASSETS.get(filename)
     if not path or not path.exists():
         raise HTTPException(status_code=404, detail="Module script not found")
-    media_type = "image/png" if filename.endswith(".png") else "application/javascript"
+    media_type = {
+        ".png": "image/png",
+        ".svg": "image/svg+xml",
+        ".css": "text/css",
+    }.get(path.suffix.lower(), "application/javascript")
     return FileResponse(path, media_type=media_type)
 
 

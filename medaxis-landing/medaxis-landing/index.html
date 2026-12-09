@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Medaxis is a sample primary care clinic website. Explore everyday care, preventive visits and follow-up appointments.">
+  <meta name="theme-color" content="#f7f8f3">
+  <title>Medaxis | Care, made clearer</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to main content</a>
+  <header class="site-header" id="home">
+    <div class="container header-inner">
+      <a class="brand" href="#home" aria-label="Medaxis home"><img src="assets/medaxis-logo.png" alt="Medaxis" width="218" height="57"></a>
+      <nav class="navigation" aria-label="Main navigation">
+        <a href="#services">Our services</a>
+        <a href="#approach">Our approach</a>
+        <a href="#questions">FAQs</a>
+        <a href="#contact">Contact</a>
+      </nav>
+      <a class="button button-small header-cta" href="#contact">Request a visit <span aria-hidden="true">↗</span></a>
+    </div>
+  </header>
+  <main id="main">
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="container hero-grid">
+        <div class="hero-copy">
+          <p class="eyebrow"><span class="status-dot" aria-hidden="true"></span> Everyday healthcare</p>
+          <h1 id="hero-title">A little more human.<br><em>A lot more care.</em></h1>
+          <p class="hero-lead">From routine check-ups to conversations about your health, Medaxis is designed to make everyday care feel simpler, clearer and more personal.</p>
+          <div class="hero-actions">
+            <a class="button" href="#contact">Request an appointment <span aria-hidden="true">↗</span></a>
+            <a class="text-link" href="#services">Explore our services <span aria-hidden="true">↓</span></a>
+          </div>
+          <div class="hero-note"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2" stroke-linecap="round"/></svg><span>Routine visits by appointment. Not an emergency service.</span></div>
+        </div>
+        <figure class="hero-figure">
+          <!-- PLACEHOLDER IMAGE: replace this local SVG with a licensed clinic photo; update alt text. -->
+          <img class="hero-image" src="assets/consultation-placeholder.svg" alt="Illustration of a clinician and patient seated together during a consultation." width="680" height="600" fetchpriority="high">
+          <div class="figure-note"><span class="figure-icon" aria-hidden="true">✳</span><div><strong>Care that starts with listening.</strong><span>One conversation at a time.</span></div></div>
+          <figcaption>Illustration placeholder · replace with your clinic imagery</figcaption>
+        </figure>
+      </div>
+    </section>
+    <div class="principles" aria-label="Our proposed care principles">
+      <div class="container principles-grid">
+        <div class="principle"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H4l2.4-3.6A7.5 7.5 0 1 1 20 11.5Z"/><path d="M9 11.5h7M9 14h4"/></svg><span>Clear communication</span></div>
+        <div class="principle"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="15" rx="2"/><path d="M8 3v6m8-6v6M4 11h16m-12 5 2 2 5-5"/></svg><span>Simple appointment process</span></div>
+        <div class="principle"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 21S4 16 4 9V5l8-3 8 3v4c0 7-8 12-8 12Z"/><path d="m9 11 2 2 4-4"/></svg><span>Respect for your privacy</span></div>
+      </div>
+    </div>
+    <section class="section services" id="services" aria-labelledby="services-title">
+      <div class="container">
+        <div class="section-heading split-heading"><div><p class="eyebrow">01 / Our services</p><h2 id="services-title">Here for your everyday health.</h2></div><p>Explore the types of appointments our sample clinic is designed to offer. Your care team can help you choose the right next step.</p></div>
+        <!-- PLACEHOLDER SERVICES: confirm each offering with your clinic before publication. -->
+        <div class="service-grid">
+          <article class="service-card"><div class="service-icon"><svg aria-hidden="true" viewBox="0 0 32 32"><path d="M8 4v9a6 6 0 0 0 12 0V4M5 4h6m6 0h6M14 19v3a5 5 0 0 0 10 0v-3"/><circle cx="24" cy="16" r="3"/></svg></div><span class="card-index">01</span><h3>General consultations</h3><p>Discuss new or ongoing health concerns, ask questions and understand possible next steps.</p><a class="text-link" href="#contact" aria-label="Enquire about general consultations">Enquire about a visit <span aria-hidden="true">↗</span></a></article>
+          <article class="service-card"><div class="service-icon"><svg aria-hidden="true" viewBox="0 0 32 32"><rect x="7" y="6" width="18" height="22" rx="3"/><rect x="12" y="3" width="8" height="6" rx="2"/><path d="m11 16 2 2 4-4m-6 9h10"/></svg></div><span class="card-index">02</span><h3>Preventive care</h3><p>Talk through routine check-ups, screening questions and health goals with a clinician.</p><a class="text-link" href="#contact" aria-label="Enquire about preventive care">Enquire about a visit <span aria-hidden="true">↗</span></a></article>
+          <article class="service-card"><div class="service-icon"><svg aria-hidden="true" viewBox="0 0 32 32"><path d="M7 15a9 9 0 1 1 2.4 7L5 26l1-7M13 15h10m-5-5v10"/></svg></div><span class="card-index">03</span><h3>Follow-up appointments</h3><p>Review previous discussions, bring your questions and talk about changes in your care plan.</p><a class="text-link" href="#contact" aria-label="Enquire about follow-up appointments">Enquire about a visit <span aria-hidden="true">↗</span></a></article>
+        </div>
+      </div>
+    </section>
+    <section class="section approach" id="approach" aria-labelledby="approach-title">
+      <div class="container approach-grid">
+        <div class="approach-intro"><p class="eyebrow">02 / Your visit</p><h2 id="approach-title">Know what comes next.</h2><p>Healthcare can feel complicated. We have outlined a straightforward appointment journey so you know what to expect before reaching out.</p><div class="credential-note"><span aria-hidden="true">✓</span><div><h3>Get to know your care team</h3><p>Ask about clinician qualifications, registration and areas of practice when arranging a visit.</p><!-- Add verified clinician names and registration details here. --></div></div></div>
+        <ol class="steps">
+          <li><span class="step-number" aria-hidden="true">01</span><div><h3>Tell us what you need</h3><p>Contact the clinic to ask about a service or request an appointment. Avoid sending sensitive medical details through ordinary email.</p></div></li>
+          <li><span class="step-number" aria-hidden="true">02</span><div><h3>Arrange your appointment</h3><p>Confirm the time, location, expected fees and anything you should bring before your visit.</p></div></li>
+          <li><span class="step-number" aria-hidden="true">03</span><div><h3>Talk through your next steps</h3><p>Use your consultation to discuss concerns, ask questions and clarify any recommended follow-up.</p></div></li>
+        </ol>
+      </div>
+    </section>
+    <section class="section faq" id="questions" aria-labelledby="faq-title">
+      <div class="container faq-grid">
+        <div><p class="eyebrow">03 / Helpful information</p><h2 id="faq-title">A few things to know.</h2><p class="section-description">Have a question before your first visit? Here is a starting point.</p><a class="text-link" href="#contact">Get in touch <span aria-hidden="true">↗</span></a></div>
+        <div class="faq-list">
+          <details><summary>How do I request an appointment?</summary><p>Use the contact section to reach the clinic. A request is not a confirmed booking; wait for the clinic to confirm availability.</p></details>
+          <details><summary>What should I bring to my visit?</summary><p>Ask the clinic what is required. It may be helpful to bring a list of current medications, relevant records and any questions you want to discuss.</p></details>
+          <details><summary>Can I ask about fees before booking?</summary><p>Yes. Contact the clinic to confirm the cost of your appointment and any additional charges before making arrangements.</p></details>
+          <details><summary>Can I use this service in an emergency?</summary><p>No. If you think you or someone else may be experiencing a medical emergency, contact your local emergency service immediately.</p></details>
+        </div>
+      </div>
+    </section>
+    <section class="contact-section" id="contact" aria-labelledby="contact-title">
+      <div class="container contact-grid">
+        <div><p class="eyebrow">04 / Get in touch</p><h2 id="contact-title">Your next step<br>starts here.</h2><p>Whether you are planning a routine visit or simply have a question, contact the clinic to find out what options are available.</p></div>
+        <div class="contact-card">
+          <h3>Request an appointment</h3><p>Example contact information — replace before launch.</p>
+          <!-- PLACEHOLDER CONTACT: change displayed details and hrefs to your verified clinic contacts. This is not a booking system. -->
+          <address><span>Email</span><a href="mailto:hello@medaxis.example?subject=Appointment%20enquiry">hello@medaxis.example</a><span>Phone</span><span class="contact-value">[Clinic phone number]</span><span>Location</span><span class="contact-value">[Clinic address, city]</span></address>
+          <a class="button contact-button" href="mailto:hello@medaxis.example?subject=Appointment%20enquiry">Email the clinic <span aria-hidden="true">↗</span></a>
+          <small>For general enquiries only. Do not include medical records or sensitive information. This demo address does not receive mail.</small>
+        </div>
+      </div>
+    </section>
+  </main>
+  <footer class="footer"><div class="container"><div class="footer-main"><div><a class="brand" href="#home" aria-label="Medaxis home"><img src="assets/medaxis-logo.png" alt="Medaxis" width="218" height="57" loading="lazy"></a><p>Everyday care. Clearer conversations.</p></div><nav aria-label="Footer navigation"><a href="#services">Services</a><a href="#approach">Your visit</a><a href="#questions">FAQs</a><a href="#contact">Contact</a></nav><a class="text-link" href="#home">Back to top <span aria-hidden="true">↑</span></a></div><div class="footer-bottom"><span>© 2026 Medaxis · Sample clinic website</span><span>For routine care only. Not for medical emergencies.</span></div></div></footer>
+</body>
+</html>
