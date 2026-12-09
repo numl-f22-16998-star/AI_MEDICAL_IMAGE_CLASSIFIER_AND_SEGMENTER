@@ -45,6 +45,7 @@ WORKBENCH_ASSETS = {
     "retina_module.js": MODULES_DIR / "retina_module.js",
     "chest_xray_module.js": MODULES_DIR / "chest_xray_module.js",
     "hms_bridge.js": MODULES_DIR / "hms_bridge.js",
+    "medaxis-logo.png": MODULES_DIR / "medaxis-logo.png",
 }
 
 UPSTREAM_ENDPOINTS = {
@@ -144,7 +145,8 @@ def get_module_js(filename: str):
     path = WORKBENCH_ASSETS.get(filename)
     if not path or not path.exists():
         raise HTTPException(status_code=404, detail="Module script not found")
-    return FileResponse(path, media_type="application/javascript")
+    media_type = "image/png" if filename.endswith(".png") else "application/javascript"
+    return FileResponse(path, media_type=media_type)
 
 
 @router.get("/runs/by-appointment/{appointment_id}")

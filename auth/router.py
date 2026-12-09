@@ -162,7 +162,7 @@ def render_access_denied_html(user_role: str, required_roles: tuple[str, ...]) -
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>403 Access Denied — HMS</title>
+  <title>403 Access Denied — Medaxis</title>
   <link rel="stylesheet" href="/ai/hms_theme.css" />
 </head>
 <body class="bg-slate-50 text-slate-900 font-sans antialiased min-h-screen flex items-center justify-center p-4">

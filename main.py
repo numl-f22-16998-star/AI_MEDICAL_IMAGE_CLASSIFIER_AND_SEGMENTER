@@ -49,8 +49,8 @@ async def lifespan(_app: FastAPI):
 
 
 app = FastAPI(
-    title="HMS Diagnostic & AI Workbench Platform",
-    description="Final Year Project Hospital Management System integrating Ovarian, Retina DR, and Chest X-Ray AI modules.",
+    title="Medaxis Clinical AI Platform",
+    description="Medaxis clinical platform integrating Ovarian, Retina DR, and Chest X-Ray AI modules.",
     version="0.3.0",
     lifespan=lifespan,
 )

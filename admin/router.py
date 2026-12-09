@@ -30,7 +30,7 @@ router = APIRouter(prefix="/admin", tags=["admin"])
 PANEL_HTML = Path(__file__).resolve().parent / "panel.html"
 
 DEFAULT_SETTINGS = [
-    ("hospital_name", "AI Diagnostic Hospital Management System", "Display name shown across HMS portals"),
+    ("hospital_name", "Medaxis", "Display name shown across Medaxis portals"),
     (
         "medical_disclaimer",
         "IMPORTANT MEDICAL DISCLAIMER: AI-generated classification labels, confidence scores, "
@@ -48,8 +48,14 @@ def seed_default_settings(db: Session) -> None:
     """Ensure baseline system settings rows exist in `system_settings`."""
     changed = False
     for key, val, desc in DEFAULT_SETTINGS:
-        if not db.query(SystemSetting).filter(SystemSetting.key == key).first():
+        existing = db.query(SystemSetting).filter(SystemSetting.key == key).first()
+        if not existing:
             db.add(SystemSetting(key=key, value=val, description=desc))
+            changed = True
+        elif key == "hospital_name" and existing.value == "AI Diagnostic Hospital Management System":
+            # Keep an administrator's custom value, but upgrade the legacy default branding.
+            existing.value = val
+            existing.description = desc
             changed = True
     if changed:
         try:

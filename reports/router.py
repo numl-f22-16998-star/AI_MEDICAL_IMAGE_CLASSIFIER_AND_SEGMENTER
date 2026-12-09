@@ -62,7 +62,7 @@ def _assert_report_access(appt: Appointment, user: User) -> None:
 
 def _get_hospital_name(db: Session) -> str:
     row = db.query(SystemSetting).filter(SystemSetting.key == "hospital_name").first()
-    return (row.value.strip() if row and row.value else "") or "Hospital Diagnostic Center"
+    return (row.value.strip() if row and row.value else "") or "Medaxis"
 
 
 def _build_report_payload(appt: Appointment, run: AIAnalysisRun, db: Session, report_row: Report | None = None) -> dict:

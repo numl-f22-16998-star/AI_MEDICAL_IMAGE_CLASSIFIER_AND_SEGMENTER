@@ -32,6 +32,7 @@
       color: #0b1f33;
       margin: 0;
     }
+    .report-logo { height: 42px; width: auto; max-width: 180px; object-fit: contain; margin: 0 auto 8px; }
     .dept-kicker {
       margin: 6px 0 0;
       font-size: 12px;
@@ -179,7 +180,8 @@
 
     <article id="reportCard" class="sheet">
       <header class="letterhead">
-        <p id="hospitalName" class="hospital-name">Clinical Diagnostic Hospital</p>
+        <img class="report-logo" src="/ai/assets/medaxis-logo.png" alt="Medaxis" />
+        <p id="hospitalName" class="hospital-name">Medaxis</p>
         <p id="deptKicker" class="dept-kicker">Department of Clinical Medicine</p>
         <h1 class="doc-title">Medical Diagnostic Report</h1>
         <p id="metaLine" class="meta-line">Report ID: — &nbsp;|&nbsp; Date &amp; Time of Issue: — &nbsp;|&nbsp; Department: —</p>
@@ -280,8 +282,8 @@
         dlBtn.classList.remove('hidden');
       }
 
-      document.title = `Medical Diagnostic Report ${text(report.report_id, '')}`.trim();
-      document.getElementById('hospitalName').textContent = text(report.hospital_name, 'Clinical Diagnostic Hospital');
+      document.title = `Medaxis Medical Diagnostic Report ${text(report.report_id, '')}`.trim();
+      document.getElementById('hospitalName').textContent = text(report.hospital_name, 'Medaxis');
       document.getElementById('deptKicker').textContent = `Department of ${department}`;
       document.getElementById('metaLine').textContent =
         `Report ID: ${text(report.report_id)}  |  Date & Time of Issue: ${issued}  |  Department: ${department}`;
