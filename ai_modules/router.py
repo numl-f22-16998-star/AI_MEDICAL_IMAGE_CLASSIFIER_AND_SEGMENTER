@@ -46,6 +46,7 @@ WORKBENCH_ASSETS = {
     "chest_xray_module.js": MODULES_DIR / "chest_xray_module.js",
     "hms_bridge.js": MODULES_DIR / "hms_bridge.js",
     "medaxis-logo.png": MODULES_DIR / "medaxis-logo.png",
+    "medaxis-consultation.jpg": MODULES_DIR / "medaxis-consultation.jpg",
     "medaxis-landing.css": MODULES_DIR / "medaxis-landing.css",
     "consultation-placeholder.svg": MODULES_DIR / "consultation-placeholder.svg",
 }
@@ -149,6 +150,7 @@ def get_module_js(filename: str):
         raise HTTPException(status_code=404, detail="Module script not found")
     media_type = {
         ".png": "image/png",
+        ".jpg": "image/jpeg",
         ".svg": "image/svg+xml",
         ".css": "text/css",
     }.get(path.suffix.lower(), "application/javascript")
