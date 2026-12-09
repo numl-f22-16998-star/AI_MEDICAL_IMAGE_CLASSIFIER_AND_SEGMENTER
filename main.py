@@ -6,6 +6,7 @@ with strict Role-Based Access Control (RBAC) and browser-safe redirect/403 handl
 """
 
 from contextlib import asynccontextmanager
+from pathlib import Path
 from urllib.parse import quote
 
 from fastapi import FastAPI, Request
@@ -98,7 +99,8 @@ app.include_router(ai_modules_router)
 
 @app.get("/", response_class=HTMLResponse)
 def portal_home():
-    """Landing portal linking Login/Registration, Admin Operations, Doctor Clinical Panel, and Reports."""
+    """Public MEDICARE landing page; protected workspaces remain on their existing routes."""
+    return HTMLResponse((Path(__file__).with_name("landing.html")).read_text(encoding="utf-8"))
     return """<!DOCTYPE html>
 <html lang="en">
 <head>
