@@ -31,6 +31,7 @@ from appointments.router import page_router as appointments_page_router, router 
 from admin.router import router as admin_router, seed_default_settings
 from doctor.router import router as doctor_router
 from patient.router import router as patient_router
+from patient.chat_router import router as patient_chat_router
 from reports.router import router as reports_router
 from ai_modules.router import router as ai_modules_router
 
@@ -93,6 +94,7 @@ app.include_router(appointments_page_router)
 app.include_router(admin_router)
 app.include_router(doctor_router)
 app.include_router(patient_router)
+app.include_router(patient_chat_router)
 app.include_router(reports_router)
 app.include_router(ai_modules_router)
 

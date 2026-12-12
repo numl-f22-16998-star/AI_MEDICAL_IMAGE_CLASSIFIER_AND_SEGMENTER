@@ -5,6 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Medaxis Patient Portal</title>
   <link rel="stylesheet" href="/ai/hms_theme.css" />
+  <style>
+    .medaxis-chat-toggle{position:fixed;right:22px;bottom:22px;z-index:40;display:inline-flex;align-items:center;gap:9px;padding:13px 17px;border:0;border-radius:999px;background:#176352;color:#fff;font-weight:800;font-size:13px;box-shadow:0 12px 26px rgba(24,56,49,.28)}.medaxis-chat-toggle:hover{background:#104b3d}.medaxis-chat{position:fixed;right:22px;bottom:78px;z-index:40;width:min(390px,calc(100vw - 28px));max-height:min(650px,calc(100vh - 104px));display:none;flex-direction:column;overflow:hidden;border:1px solid #d6dfd7;border-radius:18px;background:#fff;box-shadow:0 20px 48px rgba(24,56,49,.24)}.medaxis-chat.open{display:flex}.medaxis-chat-header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px;background:#183831;color:#fff}.medaxis-chat-header strong{font-size:14px}.medaxis-chat-header small{display:block;color:#d6e3d9;font-size:11px}.medaxis-chat-close{border:0;background:transparent;color:#fff;font-size:22px;line-height:1}.medaxis-chat-messages{min-height:225px;max-height:340px;overflow:auto;padding:14px;background:#f7f8f3}.chat-message{max-width:89%;margin:0 0 10px;padding:10px 12px;border-radius:13px;font-size:12px;line-height:1.55}.chat-message.assistant{background:#fff;border:1px solid #d6dfd7;color:#183831;border-bottom-left-radius:3px}.chat-message.patient{margin-left:auto;background:#176352;color:#fff;border-bottom-right-radius:3px}.chat-typing{color:#4c625c;font-size:12px;padding:5px 0}.chat-chips{display:flex;flex-wrap:wrap;gap:6px;padding:11px 14px 7px;border-top:1px solid #e8efe7}.chat-chip{border:1px solid #b8c9bb;border-radius:999px;padding:6px 9px;background:#fff;color:#176352;font-size:10px;font-weight:700}.chat-chip:hover{background:#e8efe7}.medaxis-chat-form{display:flex;gap:8px;padding:9px 14px 13px}.medaxis-chat-form input{min-width:0;flex:1;padding:10px 11px;border:1px solid #d6dfd7;border-radius:9px;font-size:12px}.medaxis-chat-form button{padding:9px 12px;border:0;border-radius:9px;background:#176352;color:#fff;font-size:11px;font-weight:800}.chat-footer{padding:0 14px 13px;color:#4c625c;font-size:10px;line-height:1.45}.chat-handoff{margin:0 14px 10px;padding:8px 10px;border-radius:8px;background:#f0e7d8;color:#183831;font-size:11px;font-weight:700}@media(max-width:560px){.medaxis-chat-toggle{right:14px;bottom:14px}.medaxis-chat{right:14px;bottom:69px}}
+  </style>
 </head>
 <body class="bg-slate-50 text-slate-900 font-sans antialiased min-h-screen flex flex-col">
   <header class="hms-header sticky top-0 z-30">
@@ -59,6 +62,16 @@
       </div>
     </section>
   </main>
+
+  <button id="medaxisChatToggle" class="medaxis-chat-toggle" type="button" aria-expanded="false" aria-controls="medaxisChatPanel">✦ Medaxis Assistant</button>
+  <aside id="medaxisChatPanel" class="medaxis-chat" aria-label="Medaxis Assistant" aria-live="polite">
+    <div class="medaxis-chat-header"><div><strong>Medaxis Assistant</strong><small>Clinic and portal guidance</small></div><button id="medaxisChatClose" class="medaxis-chat-close" type="button" aria-label="Close assistant">×</button></div>
+    <div id="medaxisChatMessages" class="medaxis-chat-messages"><div class="chat-message assistant">Hello, I’m Medaxis Assistant. I can help with appointments, scan preparation, and viewing doctor-signed reports.</div></div>
+    <div id="medaxisChatHandoff" class="chat-handoff hidden">Contact your assigned doctor or clinic desk.</div>
+    <div id="medaxisChatChips" class="chat-chips"></div>
+    <form id="medaxisChatForm" class="medaxis-chat-form"><input id="medaxisChatInput" maxlength="800" autocomplete="off" placeholder="Ask about your care portal…" aria-label="Message Medaxis Assistant" required><button type="submit">Send</button></form>
+    <p class="chat-footer">Medaxis Assistant provides general clinic and portal guidance only and does not offer medical diagnoses.</p>
+  </aside>
 
   <script>
     (function () {
@@ -187,6 +200,24 @@
       });
 
       loadPatientWorkspace();
+
+      const chatPanel = document.getElementById('medaxisChatPanel');
+      const chatToggle = document.getElementById('medaxisChatToggle');
+      const chatMessages = document.getElementById('medaxisChatMessages');
+      const chatInput = document.getElementById('medaxisChatInput');
+      const handoff = document.getElementById('medaxisChatHandoff');
+      const chatChips = document.getElementById('medaxisChatChips');
+      const chatSession = sessionStorage.medaxisChatSession || (crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`);
+      sessionStorage.medaxisChatSession = chatSession;
+      const defaultPrompts = ['Check my appointment status', 'How do I download my medical report PDF?', 'How do I prepare for a Chest X-Ray / Retinal / Ovarian scan?', 'What are Medaxis clinic hours & booking rules?'];
+      function addMessage(content, kind) { const item = document.createElement('div'); item.className = `chat-message ${kind}`; item.textContent = content; chatMessages.appendChild(item); chatMessages.scrollTop = chatMessages.scrollHeight; }
+      function renderChips(items) { chatChips.innerHTML = ''; (items || defaultPrompts).slice(0, 4).forEach(text => { const chip = document.createElement('button'); chip.type = 'button'; chip.className = 'chat-chip'; chip.textContent = text; chip.onclick = () => sendChat(text); chatChips.appendChild(chip); }); }
+      function setChatOpen(open) { chatPanel.classList.toggle('open', open); chatToggle.setAttribute('aria-expanded', String(open)); if (open) chatInput.focus(); }
+      async function sendChat(message) { const text = String(message || chatInput.value).trim(); if (!text) return; chatInput.value = ''; addMessage(text, 'patient'); handoff.classList.add('hidden'); const typing = document.createElement('div'); typing.className = 'chat-typing'; typing.textContent = 'Medaxis Assistant is typing…'; chatMessages.appendChild(typing); chatMessages.scrollTop = chatMessages.scrollHeight; try { const response = await fetch('/api/patient/chat', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({message: text, session_id: chatSession}) }); const data = await response.json(); typing.remove(); if (!response.ok) throw new Error(data.detail || 'The assistant is unavailable.'); addMessage(data.reply, 'assistant'); renderChips(data.quick_suggestions); if (data.escalated) handoff.classList.remove('hidden'); } catch (error) { typing.remove(); addMessage(error.message || 'Unable to reach Medaxis Assistant. Contact your assigned doctor or clinic desk.', 'assistant'); handoff.classList.remove('hidden'); } }
+      chatToggle.addEventListener('click', () => setChatOpen(!chatPanel.classList.contains('open')));
+      document.getElementById('medaxisChatClose').addEventListener('click', () => setChatOpen(false));
+      document.getElementById('medaxisChatForm').addEventListener('submit', event => { event.preventDefault(); sendChat(); });
+      renderChips(defaultPrompts);
     })();
   </script>
 </body>
