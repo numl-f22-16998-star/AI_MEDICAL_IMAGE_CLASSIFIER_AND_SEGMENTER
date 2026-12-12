@@ -111,6 +111,10 @@ def portal_home():
     landing = landing.replace('href="#contact">Request a visit', 'href="/appointments/book">Request a visit')
     landing = landing.replace('href="#contact">Request an appointment', 'href="/appointments/book">Request an appointment')
     landing = landing.replace('href="#contact" aria-label="Enquire', 'href="/appointments/book" aria-label="Enquire')
+    landing = landing.replace(
+        "</body>",
+        '<link rel="stylesheet" href="/api/patient/assistant.css"><script src="/api/patient/assistant.js" defer></script></body>',
+    )
     return HTMLResponse(landing)
     return """<!DOCTYPE html>
 <html lang="en">

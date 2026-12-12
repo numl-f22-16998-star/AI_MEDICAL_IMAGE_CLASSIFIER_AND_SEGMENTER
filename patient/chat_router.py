@@ -10,18 +10,20 @@ from typing import Optional
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException
+from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from appointments.models import Appointment
 from auth.models import User
-from auth.router import require_role
+from auth.router import get_optional_user
 from database import DEPARTMENTS, get_db
 from reports.models import Report
 from patient.chatbot_kb import DISCLAIMERS, HANDOFF, retrieve
 
 
 router = APIRouter(prefix="/api/patient", tags=["patient_assistant"])
+STATIC_DIR = os.path.join(os.path.dirname(__file__), "static")
 MAX_MESSAGE_LENGTH = 800
 MAX_HISTORY_TURNS = 6
 _histories: dict[str, deque[dict[str, str]]] = defaultdict(lambda: deque(maxlen=MAX_HISTORY_TURNS))
@@ -185,22 +187,33 @@ async def _llm_reply(question: str, context: dict, history: list[dict[str, str]]
     return None
 
 
+@router.get("/assistant.css", include_in_schema=False)
+def assistant_stylesheet():
+    return FileResponse(os.path.join(STATIC_DIR, "assistant.css"), media_type="text/css")
+
+
+@router.get("/assistant.js", include_in_schema=False)
+def assistant_script():
+    return FileResponse(os.path.join(STATIC_DIR, "assistant.js"), media_type="application/javascript")
+
+
 @router.post("/chat")
 async def patient_chat(
     payload: ChatRequest,
-    current_patient: User = Depends(require_role("patient")),
+    current_user: Optional[User] = Depends(get_optional_user),
     db: Session = Depends(get_db),
 ):
-    """Patient-only chat endpoint with strictly server-scoped clinical context."""
+    """Public clinic FAQ plus strictly patient-scoped private portal guidance."""
     if not _SESSION_PATTERN.fullmatch(payload.session_id):
         raise HTTPException(status_code=422, detail="Invalid chat session identifier.")
     question = _clean_text(payload.message, MAX_MESSAGE_LENGTH)
     if not question:
         raise HTTPException(status_code=422, detail="Please enter a question.")
 
-    session_key = f"{current_patient.id}:{payload.session_id}"
+    current_patient = current_user if current_user and current_user.role == "patient" else None
+    session_key = f"{current_patient.id if current_patient else 'public'}:{payload.session_id}"
     history = list(_histories[session_key])
-    context = _patient_context(current_patient, db)
+    context = _patient_context(current_patient, db) if current_patient else {"appointments": [], "reports": []}
     reply, escalated = _fallback_reply(question, context)
     if not escalated:
         llm_response = await _llm_reply(question, context, history)
