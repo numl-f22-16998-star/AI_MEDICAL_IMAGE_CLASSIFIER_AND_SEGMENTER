@@ -38,6 +38,7 @@ router = APIRouter(prefix="/api/appointments", tags=["appointments"])
 page_router = APIRouter(prefix="/appointments", tags=["appointments_pages"])
 
 BOOK_HTML = Path(__file__).resolve().parent / "book.html"
+PORTAL_CSS = Path(__file__).resolve().parent.parent / "ai_modules" / "hms_theme.css"
 
 ALLOWED_EXTENSIONS = {".png", ".jpg", ".jpeg", ".webp", ".bmp"}
 ALLOWED_MIME_TYPES = {"image/png", "image/jpeg", "image/jpg", "image/webp", "image/bmp"}
@@ -136,8 +137,14 @@ def _assert_appointment_access(appt: Appointment, user: User) -> None:
 
 @page_router.get("/book", response_class=HTMLResponse)
 def book_appointment_page():
-    """Public Book an Appointment intake page."""
-    return BOOK_HTML.read_text(encoding="utf-8")
+    """Public intake page with its Medaxis portal stylesheet embedded for reliable deployment."""
+    page = BOOK_HTML.read_text(encoding="utf-8")
+    stylesheet = PORTAL_CSS.read_text(encoding="utf-8")
+    page = page.replace(
+        '<link rel="stylesheet" href="/ai/hms_theme.css" />',
+        f"<style>{stylesheet}</style>",
+    )
+    return HTMLResponse(page)
 
 
 @router.get("/health")
